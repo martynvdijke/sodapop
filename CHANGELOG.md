@@ -1,3 +1,10 @@
+## [1.36.11](https://github.com/martynvdijke/sodapop/compare/v1.36.10...v1.36.11) (2026-12-01)
+
+
+### Bug Fixes
+
+* **deps:** update module modernc.org/sqlite to v1.64.0 ([e055929](https://github.com/martynvdijke/sodapop/commit/e055929217b946af89e9ab382f33c475bf54131f))
+
 ## [1.36.10](https://github.com/martynvdijke/sodapop/compare/v1.36.9...v1.36.10) (2026-12-01)
 
 ## [1.36.9](https://github.com/martynvdijke/sodapop/compare/v1.36.8...v1.36.9) (2026-11-28)
