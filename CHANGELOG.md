@@ -1,3 +1,5 @@
+## [1.36.13](https://github.com/martynvdijke/sodapop/compare/v1.36.12...v1.36.13) (2026-12-03)
+
 ## [1.36.12](https://github.com/martynvdijke/sodapop/compare/v1.36.11...v1.36.12) (2026-12-02)
 
 ## [1.36.11](https://github.com/martynvdijke/sodapop/compare/v1.36.10...v1.36.11) (2026-12-01)
