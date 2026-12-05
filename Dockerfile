@@ -22,7 +22,7 @@ RUN VERSION="${VERSION:-$(grep -m1 '"version"' package.json | sed -E 's/.*"versi
     && go build -trimpath -ldflags="-s -w -X main.Version=${VERSION}" -o /out/sodapop ./cmd/server \
     && go build -trimpath -ldflags="-s -w" -o /out/sodapop-seed ./cmd/seed
 
-FROM alpine:3.24
+FROM alpine:3.25
 RUN apk add --no-cache ca-certificates tzdata \
     && addgroup -S sodapop \
     && adduser -S -G sodapop -h /data sodapop
