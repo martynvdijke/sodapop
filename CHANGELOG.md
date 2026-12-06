@@ -1,3 +1,12 @@
+## [1.36.14](https://github.com/martynvdijke/sodapop/compare/v1.36.13...v1.36.14) (2026-12-06)
+
+
+### Bug Fixes
+
+* **deps:** update all non-major dependencies ([7bd962b](https://github.com/martynvdijke/sodapop/commit/7bd962b2cca3143c5e0669eeb6ec9ca2f046af5d))
+* **telemetry:** merge resources without a schema URL ([5f571e0](https://github.com/martynvdijke/sodapop/commit/5f571e023442e04bc1c2ff9f794608ef8ca604f6))
+* **trmnl:** correct layout primitives and error states ([b697add](https://github.com/martynvdijke/sodapop/commit/b697addb80f2d2c04b06fc5dd45cfca8851a295d))
+
 ## [1.36.13](https://github.com/martynvdijke/sodapop/compare/v1.36.12...v1.36.13) (2026-12-03)
 
 ## [1.36.12](https://github.com/martynvdijke/sodapop/compare/v1.36.11...v1.36.12) (2026-12-02)
