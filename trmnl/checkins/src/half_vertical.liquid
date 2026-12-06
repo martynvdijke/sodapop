@@ -2,7 +2,9 @@
 <div class="layout layout--col layout--stretch gap--small">
   {% if error != blank %}
   <div class="item">
-    <span class="value value--small">{{ error }}</span>
+    <span class="value value--small">Not connected</span>
+    <span class="label">Check the URL and API token in this plugin's settings.</span>
+    <span class="label label--small">{{ error | truncate: 90 }}</span>
   </div>
   {% else %}
   <div class="item">
@@ -16,8 +18,8 @@
   <div class="item">
     <div class="columns">
       {% if lead.photo_url != blank %}
-      <div class="column" style="width: 64px; height: 64px">
-        <img class="image image-cover image-dither rounded" src="{{ lead.photo_url }}" />
+      <div class="column" style="flex: 0 0 64px; width: 64px; height: 64px">
+        <img class="image image--cover image-dither rounded w--full h--full" src="{{ lead.photo_url }}" />
       </div>
       {% endif %}
       <div class="column w--full">
@@ -52,8 +54,9 @@
   </div>
   {% endif %}
   {% endif %}
-  <div class="title_bar">
+
+</div>
+<div class="title_bar">
     <img width="40" src="{{ trmnl.plugin_settings.custom_fields_values.url | default: 'https://sodapop.vandijke.xyz' }}/static/icon-192.png">
     <span class="title">Sodapop · {% if scope == 'handle' %}Pours{% else %}Feed{% endif %}</span>
   </div>
-</div>

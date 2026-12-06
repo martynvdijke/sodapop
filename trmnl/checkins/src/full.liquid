@@ -3,7 +3,9 @@
   {% if error != blank %}
   <div class="item">
     <div class="content text--center">
-      <span class="value value--medium">{{ error }}</span>
+      <span class="value value--small">Not connected</span>
+      <span class="label">Check the URL and API token in this plugin's settings.</span>
+      <span class="label label--small">{{ error | truncate: 90 }}</span>
       <span class="label">could not load pours</span>
     </div>
   </div>
@@ -24,8 +26,8 @@
   <div class="item">
     <div class="columns">
       {% if lead.photo_url != blank %}
-      <div class="column" style="width: 128px; height: 128px">
-        <img class="image image-cover image-dither rounded" src="{{ lead.photo_url }}" />
+      <div class="column" style="flex: 0 0 128px; width: 128px; height: 128px">
+        <img class="image image--cover image-dither rounded w--full h--full" src="{{ lead.photo_url }}" />
       </div>
       {% endif %}
       <div class="column w--full">
@@ -33,7 +35,7 @@
           <span class="value value--medium">{{ lead.drink }}</span>
           <span class="value value--small">{{ lead.rating_display }} · {{ lead.toasts_label }}</span>
         </div>
-        <div class="meta">
+        <div class="flex flex--row flex--wrap gap--small">
           <span class="label">{{ lead.brand }}</span>
           <span class="label">@{{ lead.handle }}</span>
           {% if lead.venue != blank %}<span class="label">{{ lead.venue }}</span>{% endif %}
@@ -75,8 +77,9 @@
   </div>
   {% endif %}
   {% endif %}
-  <div class="title_bar">
+
+</div>
+<div class="title_bar">
     <img width="40" src="{{ trmnl.plugin_settings.custom_fields_values.url | default: 'https://sodapop.vandijke.xyz' }}/static/icon-192.png">
     <span class="title">Sodapop · {% if scope == 'handle' %}Pours{% else %}Feed{% endif %}</span>
   </div>
-</div>
