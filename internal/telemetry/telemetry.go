@@ -191,7 +191,7 @@ func resourceFor(cfg Config) (*resource.Resource, error) {
 	if cfg.Environment != "" {
 		attrs = append(attrs, attribute.String("deployment.environment.name", cfg.Environment))
 	}
-	res, err := resource.Merge(resource.Default(), resource.NewSchemaless( attrs...))
+	res, err := resource.Merge(resource.Default(), resource.NewSchemaless(attrs...))
 	if err != nil {
 		return nil, fmt.Errorf("telemetry resource: %w", err)
 	}
