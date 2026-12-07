@@ -1,3 +1,10 @@
+# [1.37.0](https://github.com/martynvdijke/sodapop/compare/v1.36.15...v1.37.0) (2026-12-07)
+
+
+### Features
+
+* **trmnl:** polish Sodapop plugin metadata and icons ([c65955d](https://github.com/martynvdijke/sodapop/commit/c65955da1730d014098f8dbd585db7d348d2b3a0))
+
 ## [1.36.15](https://github.com/martynvdijke/sodapop/compare/v1.36.14...v1.36.15) (2026-12-07)
 
 ## [1.36.14](https://github.com/martynvdijke/sodapop/compare/v1.36.13...v1.36.14) (2026-12-06)
