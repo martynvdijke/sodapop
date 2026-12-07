@@ -43,9 +43,9 @@ custom_fields:
     help_text: Leave blank for the public feed, or enter a Sodapop handle. The profile must have a public profile enabled
   - keyname: bio
     name: About This Plugin
-    category: entertainment
+    category: life
     field_type: author_bio
-    description: Latest public Sodapop pours
+    description: Recent Pours shows the latest public Sodapop check-ins, including the drink, rating, venue, member and photo. Leave the handle field blank for the site-wide feed, or enter a Sodapop handle to follow one person. Public feeds need no token; private data uses a member token from Settings, API tokens. Full, half and quadrant layouts are included, with a friendly empty state when the feed is quiet. A good fit for a bar, kitchen or office display that should show what people are drinking right now.
     github_url: https://github.com/martynvdijke/sodapop
     learn_more_url: https://github.com/martynvdijke/sodapop
     email_address: martyn@vandijke.xyz

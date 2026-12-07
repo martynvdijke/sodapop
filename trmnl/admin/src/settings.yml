@@ -43,9 +43,9 @@ custom_fields:
     help_text: Must belong to an admin or moderator account
   - keyname: bio
     name: About This Plugin
-    category: entertainment
+    category: productivity
     field_type: author_bio
-    description: Moderation queue and site activity
+    description: Sodapop is a self-hosted drink check-in and tasting journal. This Mod Desk view surfaces the moderation queue, recent site activity and simple health signals for admins and moderators. Create a read or admin token in Sodapop under Settings, API tokens, then point the plugin at your instance URL. The layout adapts to full, half and quadrant screens and degrades to a clear offline message when the API is unreachable. Keep the wall display useful without opening the admin area on a phone.
     github_url: https://github.com/martynvdijke/sodapop
     learn_more_url: https://github.com/martynvdijke/sodapop
     email_address: martyn@vandijke.xyz

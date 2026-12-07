@@ -43,9 +43,9 @@ custom_fields:
     help_text: The token needs the read scope and must belong to an admin or moderator account
   - keyname: bio
     name: About This Plugin
-    category: entertainment
+    category: life
     field_type: author_bio
-    description: New drinks, venues and members
+    description: New on the Shelf highlights recent additions to a self-hosted Sodapop catalogue, including new drinks, venues and member activity. It is useful for spotting what is new without browsing the full site. Point it at your Sodapop URL and add a read token from Settings, API tokens. The plugin includes full, half and quadrant layouts, bounded lists so the screen never overflows, and a friendly offline state when the instance is unavailable. Ideal for a bar or shop display that should advertise what just landed.
     github_url: https://github.com/martynvdijke/sodapop
     learn_more_url: https://github.com/martynvdijke/sodapop
     email_address: martyn@vandijke.xyz

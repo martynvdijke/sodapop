@@ -43,9 +43,9 @@ custom_fields:
     help_text: The token needs the read scope
   - keyname: bio
     name: About This Plugin
-    category: entertainment
+    category: life
     field_type: author_bio
-    description: Your stats, streak and alerts
+    description: My Stats is a personal Sodapop card for a self-hosted drink journal. It shows your check-in count, streak, rating summary and recent alerts so you can keep an eye on your tasting habit without opening the app. Connect it with your Sodapop URL and a personal read token from Settings, API tokens; create one token per display so a screen can be revoked independently. Full, half and quadrant layouts are included, along with a clear offline state when the API cannot be reached.
     github_url: https://github.com/martynvdijke/sodapop
     learn_more_url: https://github.com/martynvdijke/sodapop
     email_address: martyn@vandijke.xyz
