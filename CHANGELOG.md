@@ -1,3 +1,10 @@
+## [1.37.1](https://github.com/martynvdijke/sodapop/compare/v1.37.0...v1.37.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **trmnl:** apply review fixes and public pour lookup ([b448008](https://github.com/martynvdijke/sodapop/commit/b448008d38d2ab4ddf907d3d8c91d2b944c3ba1f))
+
 # [1.37.0](https://github.com/martynvdijke/sodapop/compare/v1.36.15...v1.37.0) (2026-12-07)
 
 
