@@ -177,16 +177,28 @@ func (s *Service) PublicProfile(ctx context.Context, handle string) (*ProfileLoo
 	}, stats, nil
 }
 
-// PublicUserCheckins returns one page of public check-ins for an opted-in
-// profile. It reuses the profile reader with an anonymous viewer.
+// PublicUserCheckins returns one page of public check-ins for an active,
+// non-deleted author. A public profile opt-in is not required here: the
+// caller only sees rows with public visibility, which is the same subset the
+// global preview feed already exposes. This keeps the people directory opt-in
+// while letting a wall display follow a handle's public pours.
 func (s *Service) PublicUserCheckins(ctx context.Context, handle string, limit int, before string) ([]ProfileItem, error) {
-	profile, _, err := s.PublicProfile(ctx, handle)
+	handle = strings.ToLower(strings.TrimSpace(handle))
+	if handle == "" {
+		return nil, ErrNotFound
+	}
+	u, err := s.Client.User.Query().
+		Where(user.HandleEqualFold(handle), user.DeletedAtIsNil(), user.StatusEQ(user.StatusActive)).
+		Only(ctx)
 	if err != nil {
+		if ent.IsNotFound(err) {
+			return nil, ErrNotFound
+		}
 		return nil, err
 	}
 	return s.ProfileCheckins(ctx, ProfileCheckinsFilter{
 		ViewerID: "",
-		TargetID: profile.ID,
+		TargetID: u.ID,
 		Limit:    limit,
 		Before:   before,
 	})

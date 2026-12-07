@@ -3,24 +3,24 @@
   {% if error != blank %}
   <div class="item">
     <span class="value value--small">Not connected</span>
-    <span class="label">Check the URL and API token in this plugin's settings.</span>
-    <span class="label label--small">{{ error | truncate: 90 }}</span>
+    <span class="label lg:label--base">Check the URL and API token in this plugin's settings.</span>
+    <span class="label label--small lg:label--base">{{ error | truncate: 90 }}</span>
   </div>
   {% else %}
   <div class="item{% if needs_attention %} inverse{% endif %}">
     <span class="value value--small">{{ banner | default: "All clear" }}</span>
-    <span class="label label--small">Mod Desk</span>
+    <span class="label label--small lg:label--base">Mod Desk</span>
   </div>
 
   <div class="item">
     <div class="flex flex--row flex--between w--full">
       <div class="flex flex--col">
-        <span class="value value--medium">{{ counts.open_reports }}</span>
-        <span class="label label--small">Open reports</span>
+        <span class="value lg:value--large">{{ counts.open_reports }}</span>
+        <span class="label label--small lg:label--base">Open reports</span>
       </div>
       <div class="flex flex--col">
-        <span class="value value--medium">{{ counts.pending_drinks }}</span>
-        <span class="label label--small">Pending drinks</span>
+        <span class="value lg:value--large">{{ counts.pending_drinks }}</span>
+        <span class="label label--small lg:label--base">Pending drinks</span>
       </div>
     </div>
   </div>
@@ -29,14 +29,14 @@
   <div class="item">
     <div class="flex flex--row flex--between w--full">
       <span class="value value--small">{{ reports[0].title }}</span>
-      <span class="label">{{ reports[0].status }} · {{ reports[0].when }}</span>
+      <span class="label lg:label--base">{{ reports[0].status }} · {{ reports[0].when }}</span>
     </div>
   </div>
   {% else %}
   <div class="item">
     <div class="flex flex--row flex--between w--full">
       <span class="value value--small">Nothing pending</span>
-      <span class="label">{{ counts.checkins_24h }} check-ins</span>
+      <span class="label lg:label--base">{{ counts.checkins_24h }} check-ins</span>
     </div>
   </div>
   {% endif %}

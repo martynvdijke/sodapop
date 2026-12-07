@@ -37,7 +37,7 @@ custom_fields:
     help_text: Please include the protocol (e.g. http or https)
   - keyname: handle
     name: Member handle
-    field_type: text
+    field_type: string
     description: Leave blank for the public feed, or enter a Sodapop handle
     placeholder: ""
     help_text: Leave blank for the public feed, or enter a Sodapop handle. The profile must have a public profile enabled

@@ -137,6 +137,20 @@ func TestPublicProfileRequiresOptIn(t *testing.T) {
 	}
 }
 
+func TestPublicUserCheckinsDoesNotRequireProfileOptIn(t *testing.T) {
+	e := newTestEnv(t)
+	pub := e.createCheckin(t, e.carol, "public")
+	e.createCheckin(t, e.carol, "friends")
+
+	items, err := e.svc.PublicUserCheckins(e.ctx, "carol", 20, "")
+	if err != nil {
+		t.Fatalf("public user checkins: %v", err)
+	}
+	if len(items) != 1 || items[0].ID != pub.ID {
+		t.Fatalf("items = %+v, want only public", items)
+	}
+}
+
 func TestPublicCheckinHidesNonPublicRows(t *testing.T) {
 	e := newTestEnv(t)
 	makePublic(t, e, e.alice.ID)

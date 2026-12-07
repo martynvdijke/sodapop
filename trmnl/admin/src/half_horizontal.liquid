@@ -3,13 +3,13 @@
   {% if error != blank %}
   <div class="item">
     <span class="value value--small">Not connected</span>
-    <span class="label">Check the URL and API token in this plugin's settings.</span>
-    <span class="label label--small">{{ error | truncate: 90 }}</span>
+    <span class="label lg:label--base">Check the URL and API token in this plugin's settings.</span>
+    <span class="label label--small lg:label--base">{{ error | truncate: 90 }}</span>
   </div>
   {% else %}
   <div class="item{% if needs_attention %} inverse{% endif %}">
     <div class="flex flex--row flex--between w--full">
-      <span class="label label--small">Mod Desk</span>
+      <span class="label label--small lg:label--base">Mod Desk</span>
       <span class="value value--small">{{ banner | default: "All clear" }}</span>
     </div>
   </div>
@@ -18,40 +18,40 @@
     <div class="columns">
       <div class="column">
         <span class="value value--small">{{ counts.checkins_24h }}</span>
-        <span class="label label--small">Check-ins</span>
+        <span class="label label--small lg:label--base">Check-ins</span>
       </div>
       <div class="column">
         <span class="value value--small">{{ counts.drinks_24h }}</span>
-        <span class="label label--small">Drinks</span>
+        <span class="label label--small lg:label--base">Drinks</span>
       </div>
       <div class="column">
         <span class="value value--small">{{ counts.users_7d }}</span>
-        <span class="label label--small">New users</span>
+        <span class="label label--small lg:label--base">New users</span>
       </div>
       <div class="column">
         <span class="value value--small">{{ counts.open_reports }}</span>
-        <span class="label label--small">Reports</span>
+        <span class="label label--small lg:label--base">Reports</span>
       </div>
       <div class="column">
         <span class="value value--small">{{ counts.pending_drinks }}</span>
-        <span class="label label--small">Pending</span>
+        <span class="label label--small lg:label--base">Pending</span>
       </div>
     </div>
   </div>
 
   {% if reports.size > 0 %}
   {% for r in reports limit: 3 %}
-  <div class="item">
+  <div class="item{% if forloop.index > 2 %} hidden lg:visible{% endif %}">
     <div class="flex flex--row flex--between w--full">
       <span class="value value--small">{{ r.title }}</span>
-      <span class="label">{{ r.status }} · {{ r.when }}</span>
+      <span class="label lg:label--base">{{ r.status }} · {{ r.when }}</span>
     </div>
   </div>
   {% endfor %}
   {% else %}
   <div class="item">
     <span class="value value--small">Nothing pending</span>
-    <span class="label">no reports waiting</span>
+    <span class="label lg:label--base">no reports waiting</span>
   </div>
   {% endif %}
   {% endif %}

@@ -13,7 +13,7 @@
   <div class="item">
     <div class="flex flex--row flex--between w--full">
       <div class="flex flex--col">
-        <span class="value value--medium">{{ heading | default: "Recent Pours" }}</span>
+        <span class="value lg:value--large">{{ heading | default: "Recent Pours" }}</span>
         <span class="label">{{ item_count }} pours · {{ total_toasts_label }} · best {{ best_rating | default: "—" }}</span>
       </div>
       <span class="label">{{ latest }}</span>
@@ -32,7 +32,7 @@
       {% endif %}
       <div class="column w--full">
         <div class="flex flex--row flex--between w--full">
-          <span class="value value--medium">{{ lead.drink }}</span>
+          <span class="value lg:value--large">{{ lead.drink }}</span>
           <span class="value value--small">{{ lead.rating_display }} · {{ lead.toasts_label }}</span>
         </div>
         <div class="flex flex--row flex--wrap gap--small">
@@ -56,14 +56,16 @@
   {% if items.size > 1 %}
   <div class="hr"></div>
   {% for it in items offset: 1 limit: 4 %}
-  <div class="item">
-    <div class="flex flex--row flex--between w--full">
-      <span class="value value--small">{{ it.drink }}</span>
-      <span class="label">{{ it.rating_display }} · {{ it.toasts_label }}</span>
-    </div>
-    <div class="flex flex--row flex--between w--full">
-      <span class="label">{{ it.brand }} · @{{ it.handle }}{% if it.venue != blank %} · {{ it.venue }}{% endif %}</span>
-      <span class="label">{{ it.when }}</span>
+  <div class="item{% if forloop.index > 3 %} hidden lg:visible{% endif %}">
+    <div class="content w--full">
+      <div class="flex flex--row flex--between w--full">
+        <span class="value value--small lg:value--base">{{ it.drink }}</span>
+        <span class="label lg:label--base">{{ it.rating_display }} · {{ it.toasts_label }}</span>
+      </div>
+      <div class="flex flex--row flex--between w--full">
+        <span class="label lg:label--base">{{ it.brand }} · @{{ it.handle }}{% if it.venue != blank %} · {{ it.venue }}{% endif %}</span>
+        <span class="label lg:label--base">{{ it.when }}</span>
+      </div>
     </div>
   </div>
   {% endfor %}
@@ -71,7 +73,7 @@
   {% else %}
   <div class="item">
     <div class="content text--center">
-      <span class="value value--medium">No pours yet</span>
+      <span class="value lg:value--large">No pours yet</span>
       <span class="label">{% if scope == 'handle' %}nothing checked in here yet{% else %}the feed is quiet — scan a can to start it{% endif %}</span>
     </div>
   </div>
