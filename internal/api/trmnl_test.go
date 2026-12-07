@@ -107,14 +107,17 @@ func TestTrmnlCheckinsPublic(t *testing.T) {
 		t.Errorf("handle item_count = %v, want 5", body["item_count"])
 	}
 
-	// A non-public profile degrades to a 200 object with an error key.
+	// A handle without public pours returns an empty public feed, not an error.
 	rec = h.do(t, http.MethodGet, "/api/v1/trmnl/checkins?handle=bob", "", false)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("private handle: got %d body %s", rec.Code, rec.Body.String())
 	}
 	body = decodeBody(t, rec)
-	if body["error"] == nil || body["item_count"].(float64) != 0 {
+	if body["error"] != nil || body["item_count"].(float64) != 0 {
 		t.Errorf("private handle body = %v", body)
+	}
+	if body["scope"] != "handle" || body["heading"] != "@bob" {
+		t.Errorf("private handle scope/heading = %v/%v", body["scope"], body["heading"])
 	}
 	if items, ok := body["items"].([]any); !ok || len(items) != 0 {
 		t.Errorf("private handle items = %v, want empty array", body["items"])
