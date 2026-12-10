@@ -1,3 +1,10 @@
+## [1.37.4](https://github.com/martynvdijke/sodapop/compare/v1.37.3...v1.37.4) (2026-12-10)
+
+
+### Bug Fixes
+
+* **auth:** keep login across restarts and offline starts ([77aefb2](https://github.com/martynvdijke/sodapop/commit/77aefb2aa6d5464386f50ee06df378bc542996e4))
+
 ## [1.37.3](https://github.com/martynvdijke/sodapop/compare/v1.37.2...v1.37.3) (2026-12-10)
 
 
