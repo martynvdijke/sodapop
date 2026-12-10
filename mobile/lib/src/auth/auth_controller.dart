@@ -30,6 +30,7 @@ class AuthState {
     this.demoHandle = '',
     this.demoPassword = '',
     this.preview = false,
+    this.offline = false,
     this.error,
   });
 
@@ -52,9 +53,14 @@ class AuthState {
 
   /// True while the app is showing the read-only logged-out preview.
   final bool preview;
+
+  /// True when a stored session could not be verified because the server was
+  /// unreachable. The token is kept and verified again in the background, so
+  /// the member stays inside the app instead of being sent to onboarding.
+  final bool offline;
   final String? error;
 
-  bool get signedIn => token.isNotEmpty && me != null;
+  bool get signedIn => token.isNotEmpty && (me != null || offline);
 
   AuthState copyWith({
     bool? loading,
@@ -69,6 +75,7 @@ class AuthState {
     String? demoHandle,
     String? demoPassword,
     bool? preview,
+    bool? offline,
     String? error,
     bool clearError = false,
   }) => AuthState(
@@ -84,6 +91,7 @@ class AuthState {
     demoHandle: demoHandle ?? this.demoHandle,
     demoPassword: demoPassword ?? this.demoPassword,
     preview: preview ?? this.preview,
+    offline: offline ?? this.offline,
     error: clearError ? null : (error ?? this.error),
   );
 }
@@ -93,8 +101,25 @@ class AuthController extends Notifier<AuthState> {
   static const _serverKey = 'sodapop.server';
   static const _tokenKey = 'sodapop.token';
 
+  static const _retryDelays = [
+    Duration(seconds: 3),
+    Duration(seconds: 10),
+    Duration(seconds: 30),
+    Duration(seconds: 60),
+  ];
+
+  Timer? _retryTimer;
+  int _retryAttempt = 0;
+  Future<void>? _signOutFuture;
+
   @override
   AuthState build() {
+    // A rejected credential is handled in exactly one place: the API client's
+    // interceptor clears the bearer header and calls this. Sign-out then
+    // clears secure storage, the client token and the in-memory session
+    // together, so the UI and the API can never disagree about being signed in.
+    ref.read(apiProvider).onUnauthorized = () => unawaited(signOut());
+    ref.onDispose(() => _retryTimer?.cancel());
     Future.microtask(_restore);
     return const AuthState();
   }
@@ -104,6 +129,11 @@ class AuthController extends Notifier<AuthState> {
     final token = await _storage.read(key: _tokenKey);
     final saved = server != null && server.isNotEmpty;
     if (!saved || token == null || token.isEmpty) {
+      // No stored session, so the client must not keep a bearer token the
+      // state does not reflect.
+      final api = ref.read(apiProvider);
+      if (saved) api.configure(server);
+      api.setToken(null);
       state = AuthState(
         loading: false,
         serverUrl: saved ? server : defaultServerUrl,
@@ -111,11 +141,26 @@ class AuthController extends Notifier<AuthState> {
       );
       return;
     }
+    await _verifySession(server, token);
+  }
+
+  /// Verifies a stored token against the server.
+  ///
+  /// A network or transient server failure keeps the session: the member stays
+  /// signed in (offline) and the check is retried, because the token may still
+  /// be valid. A 401/403 means the token is dead and is discarded through the
+  /// single [signOut] path.
+  Future<void> _verifySession(String server, String token) async {
     final api = ref.read(apiProvider);
     api.configure(server, token: token);
     try {
       final me = await api.me();
       final config = await api.authConfig();
+      // A different session or a sign-out may have landed while this check was
+      // in flight; never resurrect it.
+      if (_superseded(token)) return;
+      _retryAttempt = 0;
+      _retryTimer?.cancel();
       state = AuthState(
         loading: false,
         serverUrl: server,
@@ -129,13 +174,52 @@ class AuthController extends Notifier<AuthState> {
         demoPassword: config.demoPassword,
       );
       unawaited(PushService.instance.signIn(api));
-    } catch (_) {
+    } catch (error) {
+      if (_superseded(token)) return;
+      final described = ApiClient.describe(error);
+      if (_isRejected(described)) {
+        _retryTimer?.cancel();
+        // Keep the server so onboarding does not ask for it again, then drop
+        // the dead token through the one sign-out path.
+        state = AuthState(
+          loading: false,
+          serverUrl: server,
+          hasSavedServer: true,
+          token: token,
+        );
+        await signOut();
+        return;
+      }
       state = AuthState(
         loading: false,
         serverUrl: server,
         hasSavedServer: true,
+        token: token,
+        offline: true,
       );
+      _scheduleRetry(server, token);
     }
+  }
+
+  static bool _isRejected(ApiException error) =>
+      error.statusCode == 401 || error.statusCode == 403;
+
+  /// True when this verification no longer applies: another session replaced
+  /// it, or the member signed out while it was in flight.
+  bool _superseded(String token) {
+    if (state.token.isNotEmpty && state.token != token) return true;
+    if (state.token.isEmpty && !state.loading) return true;
+    return false;
+  }
+
+  void _scheduleRetry(String server, String token) {
+    _retryTimer?.cancel();
+    final index = _retryAttempt.clamp(0, _retryDelays.length - 1);
+    _retryAttempt++;
+    _retryTimer = Timer(_retryDelays[index], () {
+      if (!state.offline || state.token != token) return;
+      unawaited(_verifySession(server, token));
+    });
   }
 
   /// Validates a server origin and probes its authentication capabilities.
@@ -275,10 +359,26 @@ class AuthController extends Notifier<AuthState> {
     }
   }
 
-  Future<void> signOut() async {
+  Future<void> signOut() {
+    final inFlight = _signOutFuture;
+    if (inFlight != null) return inFlight;
+    // Already signed out: nothing to clear, and this also stops a rejected
+    // push-unregister request from triggering another round.
+    if (state.token.isEmpty && state.me == null && !state.offline) {
+      return Future.value();
+    }
+    final future = _signOut();
+    _signOutFuture = future.whenComplete(() => _signOutFuture = null);
+    return _signOutFuture!;
+  }
+
+  Future<void> _signOut() async {
+    _retryTimer?.cancel();
+    _retryAttempt = 0;
     final api = ref.read(apiProvider);
-    // Start the best-effort device removal while the bearer token is still
-    // available; sign-out never waits for the network.
+    // Best effort: when the token is still valid this starts the device
+    // removal while the bearer header is available; sign-out never waits for
+    // the network.
     unawaited(PushService.instance.signOut(api));
     await _storage.delete(key: _tokenKey);
     api.setToken(null);

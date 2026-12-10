@@ -37,11 +37,31 @@ class ApiClient {
                 'User-Agent': 'sodapop-android',
               },
             ),
-          );
+          ) {
+    // One place detects a rejected credential. 401 and 403 mean the bearer
+    // token no longer identifies a session, so it is dropped here and the
+    // listener (the auth controller) tears the session down in the app.
+    _dio.interceptors.add(
+      InterceptorsWrapper(
+        onError: (error, handler) {
+          final status = error.response?.statusCode;
+          if (status == 401 || status == 403) {
+            _token = null;
+            onUnauthorized?.call();
+          }
+          handler.next(error);
+        },
+      ),
+    );
+  }
 
   final Dio _dio;
   String? _server;
   String? _token;
+
+  /// Called once per rejected (401/403) response, after the bearer token has
+  /// been cleared. The auth controller uses it to sign the session out.
+  void Function()? onUnauthorized;
 
   /// The follow-list endpoint's default and maximum page sizes.
   static const int _followPageSize = 20;
@@ -209,7 +229,8 @@ class ApiClient {
       );
       return Me.fromJson((_data(response) as Map).cast<String, dynamic>());
     } finally {
-      _token = old;
+      // Never put a rejected token back after the interceptor cleared it.
+      if (tokenOverride != null) _token = old;
     }
   }
 
