@@ -1,3 +1,10 @@
+## [1.37.7](https://github.com/martynvdijke/sodapop/compare/v1.37.6...v1.37.7) (2026-12-11)
+
+
+### Bug Fixes
+
+* **play-store:** use the tracks input and publish to the closed testing track ([8b5f4f5](https://github.com/martynvdijke/sodapop/commit/8b5f4f518a6504ad34b04b8a94f031392e3c7e3c))
+
 ## [1.37.6](https://github.com/martynvdijke/sodapop/compare/v1.37.5...v1.37.6) (2026-12-11)
 
 
