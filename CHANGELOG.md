@@ -1,3 +1,10 @@
+## [1.37.6](https://github.com/martynvdijke/sodapop/compare/v1.37.5...v1.37.6) (2026-12-11)
+
+
+### Bug Fixes
+
+* **play-store:** fail the release when the Play upload fails ([a38622e](https://github.com/martynvdijke/sodapop/commit/a38622e31eff02779b24eea62f8c4338c3424a41))
+
 ## [1.37.5](https://github.com/martynvdijke/sodapop/compare/v1.37.4...v1.37.5) (2026-12-11)
 
 ## [1.37.4](https://github.com/martynvdijke/sodapop/compare/v1.37.3...v1.37.4) (2026-12-10)
