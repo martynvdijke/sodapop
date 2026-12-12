@@ -1,3 +1,10 @@
+# [1.38.0](https://github.com/martynvdijke/sodapop/compare/v1.37.7...v1.38.0) (2026-12-12)
+
+
+### Features
+
+* **app:** show the app version in settings ([3738a6b](https://github.com/martynvdijke/sodapop/commit/3738a6b5af7f1b91a95be6046881e0e46f4d74b2))
+
 ## [1.37.7](https://github.com/martynvdijke/sodapop/compare/v1.37.6...v1.37.7) (2026-12-11)
 
 
