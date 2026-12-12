@@ -1,3 +1,10 @@
+## [1.38.1](https://github.com/martynvdijke/sodapop/compare/v1.38.0...v1.38.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **trmnl:** restore review-passing views ([fb8c798](https://github.com/martynvdijke/sodapop/commit/fb8c7988e8c6be72ec72f17c5eb31017a192b278))
+
 # [1.38.0](https://github.com/martynvdijke/sodapop/compare/v1.37.7...v1.38.0) (2026-12-12)
 
 
