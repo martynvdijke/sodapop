@@ -13,6 +13,7 @@ import '../theme/soda_theme.dart';
 import '../theme/theme_mode.dart';
 import '../widgets/soda_format.dart';
 import '../widgets/soda_ui.dart';
+import '../widgets/version_label.dart';
 import 'admin_overview_screen.dart';
 import 'legal_screen.dart';
 import 'saved_searches_screen.dart';
@@ -731,6 +732,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           const SizedBox(height: 24),
         ],
         _accountSection(theme, settings),
+        const SizedBox(height: 24),
+        const Center(child: VersionLabel()),
       ],
     );
   }
