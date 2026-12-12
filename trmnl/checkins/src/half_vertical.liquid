@@ -3,13 +3,15 @@
   {% if error != blank %}
   <div class="item">
     <span class="value value--small">Not connected</span>
-    <span class="label">Check the URL and API token in this plugin's settings.</span>
+    <span class="label">This profile is not public. Check the handle in this plugin's settings.</span>
     <span class="label label--small">{{ error | truncate: 90 }}</span>
   </div>
   {% else %}
   <div class="item">
-    <span class="value value--small">{{ heading | default: "Recent Pours" }}</span>
-    <span class="label">{{ item_count }} pours · {{ latest }}</span>
+    <div class="content">
+      <span class="value value--small">{{ heading | default: "Recent Pours" }}</span>
+      <span class="label lg:label--base">{{ item_count }} pours · {{ latest }}</span>
+    </div>
   </div>
   <div class="hr"></div>
 
@@ -24,31 +26,33 @@
       {% endif %}
       <div class="column w--full">
         <div class="flex flex--row flex--between w--full">
-          <span class="value value--medium">{{ lead.drink }}</span>
+          <span class="value lg:value--large">{{ lead.drink }}</span>
           <span class="value value--small">{{ lead.rating_display }}</span>
         </div>
-        <span class="label">{{ lead.brand }} · @{{ lead.handle }}</span>
-        <span class="label">{{ lead.toasts_label }} · {{ lead.when }}</span>
+        <span class="label lg:label--base">{{ lead.brand }} · @{{ lead.handle }}</span>
+        <span class="label lg:label--base">{{ lead.toasts_label }} · {{ lead.when }}</span>
       </div>
     </div>
   </div>
 
   {% for it in items offset: 1 limit: 3 %}
   <div class="item">
-    <div class="flex flex--row flex--between w--full">
-      <span class="value value--small">{{ it.drink }}</span>
-      <span class="label">{{ it.rating_display }}</span>
-    </div>
-    <div class="flex flex--row flex--between w--full">
-      <span class="label">{{ it.brand }} · @{{ it.handle }}</span>
-      <span class="label">{{ it.when }}</span>
+    <div class="content w--full">
+      <div class="flex flex--row flex--between w--full">
+        <span class="value value--small lg:value--base">{{ it.drink }}</span>
+        <span class="label lg:label--base shrink-0">{{ it.rating_display }}</span>
+      </div>
+      <div class="flex flex--row flex--between w--full">
+        <span class="label lg:label--base">{{ it.brand }} · @{{ it.handle }}</span>
+        <span class="label lg:label--base">{{ it.when }}</span>
+      </div>
     </div>
   </div>
   {% endfor %}
   {% else %}
   <div class="item">
     <div class="content text--center">
-      <span class="value value--medium">No pours yet</span>
+      <span class="value lg:value--large">No pours yet</span>
       <span class="label">{% if scope == 'handle' %}nothing checked in here yet{% else %}the feed is quiet{% endif %}</span>
     </div>
   </div>

@@ -48,7 +48,7 @@
   </div>
   {% if recent.size > 0 %}
   {% for r in recent limit: 3 %}
-  <div class="item">
+  <div class="item{% if forloop.index > 2 %} hidden lg:visible{% endif %}">
     <div class="content w--full">
       <div class="flex flex--row flex--between w--full">
         <span class="value value--small lg:value--base">{{ r.drink_name }}</span>

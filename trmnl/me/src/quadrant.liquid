@@ -33,6 +33,19 @@
       </div>
     </div>
   </div>
+  {% if recent.size > 1 %}
+  <div class="item hidden lg:visible">
+    <div class="content w--full">
+      <div class="flex flex--row flex--between w--full">
+        <span class="value value--small lg:value--base">{{ recent[1].drink_name }}</span>
+        <span class="label lg:label--base">{{ recent[1].rating_display }} · {{ recent[1].when }}</span>
+      </div>
+      <div class="flex flex--row flex--between w--full">
+        <span class="label lg:label--base">{{ recent[1].brand }}</span>
+      </div>
+    </div>
+  </div>
+  {% endif %}
   {% else %}
   <div class="item">
     <div class="flex flex--row flex--between w--full">
