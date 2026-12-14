@@ -1,3 +1,11 @@
+## [1.38.3](https://github.com/martynvdijke/sodapop/compare/v1.38.2...v1.38.3) (2026-12-14)
+
+
+### Bug Fixes
+
+* **trmnl:** keep quadrant rating from wrapping beside long drink names ([009872c](https://github.com/martynvdijke/sodapop/commit/009872c0d282b388cf694a7a718727342fec4ceb))
+* **trmnl:** use framework progress bar and size utilities in Recent Pours ([bc3a50e](https://github.com/martynvdijke/sodapop/commit/bc3a50e2e98213fe0d529030b1b8abe0e000c36a))
+
 ## [1.38.2](https://github.com/martynvdijke/sodapop/compare/v1.38.1...v1.38.2) (2026-12-14)
 
 ## [1.38.1](https://github.com/martynvdijke/sodapop/compare/v1.38.0...v1.38.1) (2026-12-12)
