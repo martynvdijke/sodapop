@@ -26,7 +26,7 @@
   <div class="item">
     <div class="columns">
       {% if lead.photo_url != blank %}
-      <div class="column" style="flex: 0 0 128px; width: 128px; height: 128px">
+      <div class="column flex-none w--32 h--32">
         <img class="image image--cover image-dither rounded w--full h--full" src="{{ lead.photo_url }}" />
       </div>
       {% endif %}
@@ -42,8 +42,10 @@
           <span class="label">{{ lead.when }}</span>
         </div>
         {% if lead.rating_pct > 0 %}
-        <div style="width: 100%; height: 4px; margin-top: 6px;">
-          <div style="width: {{ lead.rating_pct }}%; height: 4px; background: currentColor;"></div>
+        <div class="progress-bar progress-bar--xsmall">
+          <div class="track">
+            <div class="fill" style="width: {{ lead.rating_pct }}%"></div>
+          </div>
         </div>
         {% endif %}
         {% if lead.note != blank %}

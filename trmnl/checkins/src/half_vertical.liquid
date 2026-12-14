@@ -20,7 +20,7 @@
   <div class="item">
     <div class="columns">
       {% if lead.photo_url != blank %}
-      <div class="column" style="flex: 0 0 64px; width: 64px; height: 64px">
+      <div class="column flex-none w--16 h--16">
         <img class="image image--cover image-dither rounded w--full h--full" src="{{ lead.photo_url }}" />
       </div>
       {% endif %}
