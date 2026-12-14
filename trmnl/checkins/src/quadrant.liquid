@@ -18,8 +18,8 @@
   {% for it in items limit: 3 %}
   <div class="item">
     <div class="flex flex--row flex--between w--full">
-      <span class="value value--small">{{ it.drink }}</span>
-      <span class="label lg:label--base">{{ it.rating_display }} · {{ it.when }}</span>
+      <span class="value value--small grow">{{ it.drink }}</span>
+      <span class="label lg:label--base shrink-0">{{ it.rating_display }} · {{ it.when }}</span>
     </div>
   </div>
   {% endfor %}
