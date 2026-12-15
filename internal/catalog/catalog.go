@@ -110,12 +110,30 @@ type Rating struct {
 	Shown      bool     `json:"rating_shown"`
 }
 
+// SearchFilter narrows a catalog search. Empty strings and false flags mean
+// "any", matching the browse filters and saved-search vocabulary.
+type SearchFilter struct {
+	Query        string
+	StyleSlug    string
+	BeverageType string
+	CaffeineFree bool
+	SugarFree    bool
+	Limit        int
+}
+
 // Search uses the FTS5 index with a hard cap on results.
 func (s *Service) Search(ctx context.Context, q, styleSlug string, limit int) ([]SearchResult, error) {
-	q = strings.TrimSpace(q)
+	return s.SearchFiltered(ctx, SearchFilter{Query: q, StyleSlug: styleSlug, Limit: limit})
+}
+
+// SearchFiltered is Search with the optional catalog facets the search page
+// and saved searches share. A style family also matches its child styles.
+func (s *Service) SearchFiltered(ctx context.Context, f SearchFilter) ([]SearchResult, error) {
+	q := strings.TrimSpace(f.Query)
 	if len([]rune(q)) < MinSearchLen {
 		return nil, ErrQueryTooShort
 	}
+	limit := f.Limit
 	if limit <= 0 || limit > MaxSearchLen {
 		limit = MaxSearchLen
 	}
@@ -133,9 +151,19 @@ func (s *Service) Search(ctx context.Context, q, styleSlug string, limit int) ([
 		LEFT JOIN drink_ratings r ON r.drink_id = d.id
 		WHERE drinks_fts MATCH ? AND d.status != 'merged'`
 	args := []any{match}
-	if styleSlug != "" {
-		sqlText += ` AND st.slug = ?`
-		args = append(args, styleSlug)
+	if style := strings.TrimSpace(f.StyleSlug); style != "" {
+		sqlText += ` AND (st.slug = ? OR st.parent_id IN (SELECT id FROM styles WHERE slug = ?))`
+		args = append(args, style, style)
+	}
+	if bev := strings.ToLower(strings.TrimSpace(f.BeverageType)); bev != "" {
+		sqlText += ` AND d.beverage_type = ?`
+		args = append(args, bev)
+	}
+	if f.CaffeineFree {
+		sqlText += ` AND d.caffeine_mg_per_100ml = 0`
+	}
+	if f.SugarFree {
+		sqlText += ` AND d.sugar_g_per_100ml = 0`
 	}
 	sqlText += ` ORDER BY bm25(drinks_fts), d.name LIMIT ?`
 	args = append(args, limit)

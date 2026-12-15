@@ -60,6 +60,20 @@ func savedSearchBeverageTypes() []beverageTypeOption {
 	}
 }
 
+// validBeverageType reports whether value is one of the catalog's beverage
+// type values. The empty value means "any type".
+func validBeverageType(value string) bool {
+	if value == "" {
+		return true
+	}
+	for _, option := range savedSearchBeverageTypes() {
+		if option.Value == value {
+			return true
+		}
+	}
+	return false
+}
+
 // filterLabel humanises a stored slug for a pill: "cold-brew" -> "Cold brew".
 func filterLabel(slug string) string {
 	return titleCase(strings.ReplaceAll(slug, "-", " "))

@@ -321,26 +321,68 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) searchPage(w http.ResponseWriter, r *http.Request) {
-	q := strings.TrimSpace(r.URL.Query().Get("q"))
-	all := strings.EqualFold(r.URL.Query().Get("type"), "all") ||
-		strings.EqualFold(r.URL.Query().Get("scope"), "all")
+	query := r.URL.Query()
+	q := strings.TrimSpace(query.Get("q"))
+	all := strings.EqualFold(query.Get("type"), "all") ||
+		strings.EqualFold(query.Get("scope"), "all")
+	style := strings.TrimSpace(query.Get("style"))
+	bevType := strings.ToLower(strings.TrimSpace(query.Get("beverage_type")))
+	if !validBeverageType(bevType) {
+		bevType = ""
+	}
+	filter := catalog.SearchFilter{
+		Query:        q,
+		StyleSlug:    style,
+		BeverageType: bevType,
+		CaffeineFree: formBool(query.Get("caffeine_free")),
+		SugarFree:    formBool(query.Get("sugar_free")),
+	}
+
+	active := []string{}
+	if bevType != "" {
+		active = append(active, BeverageTypeLabel(bevType))
+	}
+	if style != "" {
+		active = append(active, "Style · "+filterLabel(style))
+	}
+	if filter.CaffeineFree {
+		active = append(active, "Caffeine-free")
+	}
+	if filter.SugarFree {
+		active = append(active, "Sugar-free")
+	}
+
+	styles, _ := s.Catalog.ListStyles(r.Context())
 	data := map[string]any{
 		"Title":   "Search",
 		"Query":   q,
 		"All":     all,
 		"Unified": search.Results{},
+		"Filters": map[string]any{
+			"Style":        style,
+			"BeverageType": bevType,
+			"CaffeineFree": filter.CaffeineFree,
+			"SugarFree":    filter.SugarFree,
+		},
+		"BeverageTypes":   savedSearchBeverageTypes(),
+		"StyleOptions":    styleFilterOptions(styles),
+		"ActiveFilters":   active,
+		"ClearFiltersURL": searchURL(q, all, filter, true),
+		"DrinksOnlyURL":   searchURL(q, false, filter, false),
+		"AllURL":          searchURL(q, true, filter, false),
 	}
 	if q != "" {
 		if len([]rune(q)) < catalog.MinSearchLen {
 			data["Error"] = "Type at least two characters."
 		} else if all {
-			results, err := search.New(s.Catalog).Search(r.Context(), q, 0)
+			results, err := search.New(s.Catalog).SearchFiltered(r.Context(), q, filter, 0)
 			if err != nil {
 				data["Error"] = "Search is temporarily unavailable."
 			}
 			data["Unified"] = results
 		} else {
-			results, err := s.Catalog.Search(r.Context(), q, r.URL.Query().Get("style"), 10)
+			filter.Limit = 10
+			results, err := s.Catalog.SearchFiltered(r.Context(), filter)
 			if err != nil {
 				data["Error"] = "Search is temporarily unavailable."
 			}
@@ -348,6 +390,36 @@ func (s *Server) searchPage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.render(w, r, http.StatusOK, "search", data)
+}
+
+// searchURL preserves the query, scope and facets across scope toggles and
+// the clear-filters link. clear drops the facets only.
+func searchURL(q string, all bool, f catalog.SearchFilter, clear bool) string {
+	v := url.Values{}
+	if q != "" {
+		v.Set("q", q)
+	}
+	if all {
+		v.Set("type", "all")
+	}
+	if !clear {
+		if f.StyleSlug != "" {
+			v.Set("style", f.StyleSlug)
+		}
+		if f.BeverageType != "" {
+			v.Set("beverage_type", f.BeverageType)
+		}
+		if f.CaffeineFree {
+			v.Set("caffeine_free", "1")
+		}
+		if f.SugarFree {
+			v.Set("sugar_free", "1")
+		}
+	}
+	if encoded := v.Encode(); encoded != "" {
+		return "/search?" + encoded
+	}
+	return "/search"
 }
 
 func (s *Server) drinkPage(w http.ResponseWriter, r *http.Request) {

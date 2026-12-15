@@ -30,12 +30,18 @@
 
       <div class="browse-filter-grid">
         <label class="browse-field">Style
-          <input name="style" value="{{.Filters.Style}}" autocomplete="off" spellcheck="false">
-          <span class="hint">Style slug, for example cream-soda.</span>
+          <input name="style" value="{{.Filters.Style}}" list="browse-style-options" autocomplete="off" spellcheck="false" placeholder="Any style">
+          <datalist id="browse-style-options">
+            {{range .StyleOptions}}<option value="{{.Slug}}">{{.Name}}</option>{{end}}
+          </datalist>
+          <span class="hint">Start typing to choose a style from the catalog.</span>
         </label>
         <label class="browse-field">Brand
-          <input name="brand" value="{{.Filters.Brand}}" autocomplete="off" spellcheck="false">
-          <span class="hint">Brand slug, for example fentimans.</span>
+          <input name="brand" value="{{.Filters.Brand}}" list="browse-brand-options" autocomplete="off" spellcheck="false" placeholder="Any brand">
+          <datalist id="browse-brand-options">
+            {{range .BrandOptions}}<option value="{{.Slug}}">{{.Name}}</option>{{end}}
+          </datalist>
+          <span class="hint">Start typing to choose a brand from the catalog.</span>
         </label>
         <label class="browse-field">Flavour
           <input name="flavour" value="{{.Filters.Flavour}}" autocomplete="off" spellcheck="false">
@@ -94,12 +100,15 @@
 
     {{if or (gt .Filters.Page 1) .HasNext}}
       <nav class="browse-pager" aria-label="Pagination">
-        {{if gt .Filters.Page 1}}
-          <a class="browse-page-link" href="/drinks?page=1{{if .Filters.Style}}&amp;style={{.Filters.Style}}{{end}}{{if .Filters.Brand}}&amp;brand={{.Filters.Brand}}{{end}}{{if .Filters.Flavour}}&amp;flavour={{.Filters.Flavour}}{{end}}{{if .Filters.Status}}&amp;status={{.Filters.Status}}{{end}}{{if .Filters.Sort}}&amp;sort={{.Filters.Sort}}{{end}}{{if .Filters.CaffeineFree}}&amp;caffeine_free=1{{end}}{{if .Filters.SugarFree}}&amp;sugar_free=1{{end}}">First page</a>
+        {{if .FirstURL}}
+          <a class="browse-page-link" href="{{.FirstURL}}">First page</a>
+        {{end}}
+        {{if .PrevURL}}
+          <a class="browse-page-link" href="{{.PrevURL}}" rel="prev">Previous page</a>
         {{end}}
         <p class="browse-page-label">Page {{.Filters.Page}}</p>
-        {{if .HasNext}}
-          <a class="browse-page-link" href="/drinks?page={{.NextPage}}{{if .Filters.Style}}&amp;style={{.Filters.Style}}{{end}}{{if .Filters.Brand}}&amp;brand={{.Filters.Brand}}{{end}}{{if .Filters.Flavour}}&amp;flavour={{.Filters.Flavour}}{{end}}{{if .Filters.Status}}&amp;status={{.Filters.Status}}{{end}}{{if .Filters.Sort}}&amp;sort={{.Filters.Sort}}{{end}}{{if .Filters.CaffeineFree}}&amp;caffeine_free=1{{end}}{{if .Filters.SugarFree}}&amp;sugar_free=1{{end}}" rel="next">Next page</a>
+        {{if .NextURL}}
+          <a class="browse-page-link" href="{{.NextURL}}" rel="next">Next page</a>
         {{end}}
       </nav>
     {{end}}

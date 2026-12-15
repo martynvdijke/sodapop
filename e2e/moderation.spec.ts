@@ -38,8 +38,10 @@ test.describe('moderation queue', () => {
     await expect(entry).toContainText('Pretending to be someone else');
     await expect(entry.getByRole('button', { name: 'Resolve' })).toBeVisible();
 
-    moderator.once('dialog', (dialog) => dialog.accept());
     await entry.getByRole('button', { name: 'Suspend account' }).click();
+    const suspendDialog = moderator.getByRole('dialog');
+    await expect(suspendDialog).toBeVisible();
+    await suspendDialog.getByRole('button', { name: 'Suspend account', exact: true }).click();
 
     await expect(moderator).toHaveURL(/\/admin\?done=suspended$/);
     await expect(moderator.getByText('Account suspended.')).toBeVisible();
@@ -55,8 +57,10 @@ test.describe('moderation queue', () => {
     const suspendedRow = moderator.locator('#suspended-accounts tr').filter({ hasText: target.handle });
     await expect(suspendedRow).toBeVisible();
 
-    moderator.once('dialog', (dialog) => dialog.accept());
     await suspendedRow.getByRole('button', { name: 'Restore account' }).click();
+    const restoreDialog = moderator.getByRole('dialog');
+    await expect(restoreDialog).toBeVisible();
+    await restoreDialog.getByRole('button', { name: 'Restore account', exact: true }).click();
 
     await expect(moderator).toHaveURL(/\/admin\?done=restored$/);
     await expect(moderator.getByText('Account restored.')).toBeVisible();

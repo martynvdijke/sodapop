@@ -87,7 +87,7 @@
           <td class="num">{{.Awarded}}</td>
           <td class="badge-row-actions">
             {{if .CanDelete}}
-            <form method="post" action="/admin/badges/{{.ID}}/delete" onsubmit="return confirm('Delete this badge? This cannot be undone.');">
+            <form method="post" action="/admin/badges/{{.ID}}/delete" data-confirm="Delete this badge? This cannot be undone.">
               <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
               <button class="btn btn-small btn-danger" type="submit">Delete</button>
             </form>

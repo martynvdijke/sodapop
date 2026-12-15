@@ -1,13 +1,56 @@
 {{define "content"}}
 <h1>Search</h1>
-<form method="get" action="/search" class="searchbar">
+<form method="get" action="/search" class="search-form">
   {{if .All}}<input type="hidden" name="type" value="all">{{end}}
-  <label class="sr-only" for="q">Search sodas</label>
-  <input id="q" name="q" value="{{.Query}}" placeholder="Cola, ginger beer, Fever-Tree…" autofocus minlength="2">
-  <button class="btn btn-primary" type="submit">Search</button>
+  <div class="searchbar">
+    <label class="sr-only" for="q">Search sodas</label>
+    <input id="q" name="q" value="{{.Query}}" placeholder="Cola, ginger beer, Fever-Tree…" autofocus minlength="2">
+    <button class="btn btn-primary" type="submit">Search</button>
+  </div>
+
+  <fieldset class="search-facets">
+    <legend>Narrow your search</legend>
+    <div class="search-facet-grid">
+      <label class="search-facet" for="search-style">Style
+        <select id="search-style" name="style">
+          <option value="">Any style</option>
+          {{$style := .Filters.Style}}
+          {{range .StyleOptions}}<option value="{{.Slug}}"{{if eq .Slug $style}} selected{{end}}>{{.Name}}</option>{{end}}
+        </select>
+      </label>
+      <label class="search-facet" for="search-type">Type
+        <select id="search-type" name="beverage_type">
+          {{$selected := .Filters.BeverageType}}
+          {{range .BeverageTypes}}<option value="{{.Value}}"{{if eq .Value $selected}} selected{{end}}>{{.Label}}</option>{{end}}
+        </select>
+      </label>
+    </div>
+    <div class="search-facet-checks">
+      <label class="search-check">
+        <input type="checkbox" name="caffeine_free" value="1"{{if .Filters.CaffeineFree}} checked{{end}}>
+        Caffeine-free
+      </label>
+      <label class="search-check">
+        <input type="checkbox" name="sugar_free" value="1"{{if .Filters.SugarFree}} checked{{end}}>
+        Sugar-free
+      </label>
+    </div>
+  </fieldset>
+
+  <div class="search-filter-actions">
+    <a class="search-clear" href="{{.ClearFiltersURL}}">Clear filters</a>
+  </div>
 </form>
+
+{{if .ActiveFilters}}
+  <div class="search-active" role="group" aria-label="Active filters">
+    <span class="muted">Filtering by</span>
+    {{range .ActiveFilters}}<span class="pill">{{.}}</span>{{end}}
+  </div>
+{{end}}
+
 <p class="hint">Two characters minimum. Results are capped at ten and there is no way to browse the whole catalog.
-  {{if .All}}<a href="/search?q={{.Query}}">Drinks only</a>{{else}}<a href="/search?q={{.Query}}&amp;type=all">Include brands and styles</a>{{end}}
+  {{if .All}}<a href="{{.DrinksOnlyURL}}">Drinks only</a>{{else}}<a href="{{.AllURL}}">Include brands and styles</a>{{end}}
 </p>
 
 {{if .Error}}<p class="banner error">{{.Error}}</p>{{end}}

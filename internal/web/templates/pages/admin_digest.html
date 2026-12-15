@@ -45,7 +45,7 @@
 
   <h3>Send it now</h3>
   <p class="muted">Use this after a missed schedule or when testing a mail change. It emails everyone currently opted in.</p>
-  <form method="post" action="/admin/digest" class="admin-form" onsubmit="return confirm('Send the weekly digest now? This emails every opted-in member and cannot be undone.');">
+  <form method="post" action="/admin/digest" class="admin-form" data-confirm="Send the weekly digest now? This emails every opted-in member and cannot be undone.">
     <input type="hidden" name="csrf_token" value="{{.CSRF}}">
     <div class="form-actions">
       <button class="btn btn-primary" type="submit">Send weekly digest now</button>

@@ -155,6 +155,7 @@ p { margin: .5rem 0; }
 .site-header nav { display: flex; align-items: center; gap: 1rem; font-size: .95rem; }
 .site-header nav a { text-decoration: none; }
 .site-header nav a:hover { text-decoration: underline; }
+.site-header nav a[aria-current="page"] { font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .nav-notif { display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; }
 .nav-badge {
   display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px;
@@ -197,6 +198,7 @@ p { margin: .5rem 0; }
   font: inherit; font-weight: 500; text-align: left; text-decoration: none; cursor: pointer;
 }
 .nav-more-panel a:hover, .nav-more-panel button:hover { background: var(--surface-sunken); }
+.nav-more-panel a[aria-current="page"] { background: var(--surface-sunken); font-weight: 700; }
 .nav-more-panel form { margin: 0; }
 .nav-more-panel a.nav-mobile-only { display: none; }
 .inline { display: inline; }
@@ -291,8 +293,62 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, .btn:focus-vi
   outline: 2px solid var(--text); outline-offset: 2px;
 }
 textarea { min-height: 96px; resize: vertical; }
-.searchbar { display: flex; gap: .5rem; margin: 1rem 0; }
-.searchbar input { flex: 1; }
+.searchbar { display: flex; gap: .5rem; margin: 1rem 0 .75rem; }
+.searchbar input { flex: 1; min-width: 0; }
+.search-facets {
+  margin: 0 0 .75rem; padding: .85rem 1rem 1rem;
+  border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface);
+}
+.search-facets legend {
+  padding: 0 .35rem; font-size: .75rem; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .08em; color: var(--text-muted);
+}
+.search-facet-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .75rem;
+}
+.search-facet {
+  display: grid; gap: .35rem; font-size: .8125rem; font-weight: 600; color: var(--text-muted);
+}
+.search-facet select { width: 100%; min-width: 0; }
+.search-facet-checks { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin-top: .75rem; }
+.search-check {
+  display: inline-flex; align-items: center; gap: .55rem;
+  min-height: 44px; font-size: .9rem; font-weight: 600; cursor: pointer;
+}
+.search-check input[type="checkbox"] {
+  flex: 0 0 22px; width: 22px; height: 22px; min-height: 0; margin: 0;
+  accent-color: var(--primary-press);
+}
+.search-filter-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin: .25rem 0 .5rem; }
+.search-clear {
+  display: inline-flex; align-items: center; min-height: 44px;
+  color: var(--accent-ink); font-weight: 600;
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.search-active {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .4rem;
+  margin: .75rem 0; padding: .5rem .75rem;
+  border: 1px solid var(--border); border-radius: var(--radius-field);
+  background: var(--surface);
+}
+.search-active .search-clear { min-height: 32px; margin-inline-start: auto; }
+
+/* Styled confirmation modal for forms with data-confirm. */
+.confirm-dialog {
+  width: min(420px, calc(100% - 2rem)); margin: auto; padding: 0;
+  border: 1px solid var(--border-strong); border-radius: var(--radius);
+  background: var(--surface-raised); color: var(--text);
+  box-shadow: 0 20px 50px rgb(0 0 0 / 30%);
+}
+.confirm-dialog::backdrop { background: rgb(8 14 9 / 55%); }
+.confirm-dialog-card { display: grid; gap: .75rem; margin: 0; padding: 1.25rem; }
+.confirm-dialog-card h2 { margin: 0; font-size: 1.15rem; }
+.confirm-dialog-message { margin: 0; color: var(--text-muted); line-height: 1.5; }
+.confirm-dialog-actions {
+  display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; margin-top: .5rem;
+}
+.confirm-dialog-actions .btn { flex: 1 1 130px; min-height: 48px; }
 
 .banner { border-radius: var(--radius-field); padding: .75rem 1rem; border: 1px solid var(--border); background: var(--surface); }
 .banner.error { border-color: var(--danger); background: var(--danger-tint); }

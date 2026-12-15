@@ -312,6 +312,35 @@ func indexablePath(p string) bool {
 	return p == "/" || p == "/people" || strings.HasPrefix(p, "/u/")
 }
 
+// navSection maps a request path to the primary nav or tab-bar section it
+// belongs to. Pages without a section leave every item unhighlighted.
+func navSection(path string) string {
+	switch {
+	case path == "/":
+		return "home"
+	case isUnder(path, "/search"):
+		return "search"
+	case isUnder(path, "/friends"):
+		return "friends"
+	case isUnder(path, "/notifications"):
+		return "notifications"
+	case isUnder(path, "/you"):
+		return "you"
+	case isUnder(path, "/drinks"), isUnder(path, "/brands"),
+		isUnder(path, "/styles"), path == "/drops", isUnder(path, "/compare"):
+		return "browse"
+	case isUnder(path, "/settings"), isUnder(path, "/lists"), path == "/saved",
+		path == "/passport", isUnder(path, "/mix"), path == "/insights",
+		isUnder(path, "/recap"), path == "/taste", path == "/integrations",
+		isUnder(path, "/account"):
+		return "you"
+	case isUnder(path, "/admin"):
+		return "admin"
+	default:
+		return ""
+	}
+}
+
 func (s *Server) base(r *http.Request) map[string]any {
 	umami := s.umami()
 	d := map[string]any{
@@ -327,6 +356,8 @@ func (s *Server) base(r *http.Request) map[string]any {
 		"NavUnread":        0,
 		"Theme":            "system",
 		"RegistrationOpen": s.registrationOpen(),
+		"Path":             r.URL.Path,
+		"Section":          navSection(r.URL.Path),
 	}
 	if u := UserFromContext(r); u != nil {
 		d["User"] = u

@@ -95,8 +95,10 @@ test.describe('admin operations', () => {
     await expect(createdRow).toBeVisible();
     await expect(createdRow).toContainText(name);
 
-    page.once('dialog', (dialog) => dialog.accept());
     await createdRow.getByRole('button', { name: 'Delete' }).click();
+    const deleteDialog = page.getByRole('dialog');
+    await expect(deleteDialog).toBeVisible();
+    await deleteDialog.getByRole('button', { name: 'Delete', exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/badges\?deleted=1$/);
     await expect(page.getByText('Badge deleted.')).toBeVisible();
     await expect(page.locator('tr.badge-summary-row').filter({ hasText: slug })).toHaveCount(0);

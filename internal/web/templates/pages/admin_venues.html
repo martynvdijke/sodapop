@@ -128,7 +128,7 @@
     <p>The source venue is folded into the target. Check-ins, saved rows, aliases and offers move to the target, and the source is retired. Confirm the IDs before submitting.</p>
   </div>
 
-  <form method="post" action="/admin/venues/merge" class="admin-form" onsubmit="return confirm('Merge these venues? This cannot be undone.');">
+  <form method="post" action="/admin/venues/merge" class="admin-form" data-confirm="Merge these venues? This cannot be undone.">
     <input type="hidden" name="csrf_token" value="{{.CSRF}}">
     <div class="field-grid">
       <label for="venue-from-id">Source venue ID

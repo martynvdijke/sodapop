@@ -1,11 +1,10 @@
 /// <reference lib="webworker" />
 
-const CACHE = 'sodapop-v5'
+const CACHE = 'sodapop-v6'
 const MEDIA_CACHE = 'sodapop-media-v1'
 const MEDIA_LIMIT = 240
 const MEDIA_TRIM = 40
 const SHELL = [
-  '/',
   '/static/app.css',
   '/static/offline.html',
   '/static/icon-192.png',
@@ -56,14 +55,36 @@ async function handleMedia(request: Request): Promise<Response> {
   return response
 }
 
+// Authenticated pages and media must never outlive the session that fetched
+// them. Keep only the static shell (CSS, icons, offline page) and drop every
+// cached page and media entry.
+async function clearPrivateCaches(): Promise<void> {
+  try {
+    for (const name of await caches.keys()) {
+      if (name === MEDIA_CACHE) {
+        await caches.delete(name)
+        continue
+      }
+      const cache = await caches.open(name)
+      const keys = await cache.keys()
+      const privateKeys = keys.filter((key) => {
+        try {
+          return !new URL(key.url).pathname.startsWith('/static/')
+        } catch {
+          return true
+        }
+      })
+      await Promise.all(privateKeys.map((key) => cache.delete(key)))
+    }
+  } catch {
+    // Sign-out must succeed even if the cache cannot be cleared.
+  }
+}
+
 async function handleLogout(request: Request): Promise<Response> {
   const response = await fetch(request)
   if (response.ok || (response.status >= 300 && response.status < 400)) {
-    try {
-      await caches.delete(MEDIA_CACHE)
-    } catch {
-      // Sign-out must succeed even if the cache cannot be cleared.
-    }
+    await clearPrivateCaches()
   }
   return response
 }
@@ -84,8 +105,9 @@ worker.addEventListener('activate', (event) => {
       await Promise.all(
         keys.filter((key) => key !== CACHE && key !== MEDIA_CACHE).map((key) => caches.delete(key)),
       )
-      // A new shell version means a new session surface: drop private media.
-      await caches.delete(MEDIA_CACHE)
+      // A new shell version means a new session surface: drop private pages
+      // and media cached by the previous account or version.
+      await clearPrivateCaches()
       await worker.clients.claim()
     })(),
   )
@@ -107,19 +129,15 @@ worker.addEventListener('fetch', (event) => {
   }
 
   if (request.mode === 'navigate') {
+    // Pages are always fetched from the network. Authenticated HTML is never
+    // written to a cache, so a signed-out device cannot replay a previous
+    // account's feed or profile from cache; offline navigations get the
+    // static offline page instead.
     event.respondWith(
-      fetch(request)
-        .then((response) => {
-          const copy = response.clone()
-          void caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => {})
-          return response
-        })
-        .catch(async () => {
-          const cached = await caches.match(request)
-          if (cached) return cached
-          const offline = await caches.match('/static/offline.html')
-          return offline || new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } })
-        }),
+      fetch(request).catch(async () => {
+        const offline = await caches.match('/static/offline.html')
+        return offline || new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } })
+      }),
     )
     return
   }

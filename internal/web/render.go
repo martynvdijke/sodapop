@@ -69,6 +69,7 @@ func metricFuncs() template.FuncMap {
 		"prepMethod":   PrepMethodLabel,
 		"truncate":     truncateText,
 		"isLast":       func(i, n int) bool { return i == n-1 },
+		"isUnder":      isUnder,
 		"coord":        coordValue,
 	}
 }
@@ -230,6 +231,12 @@ func titleCase(s string) string {
 		return s
 	}
 	return strings.ToUpper(s[:1]) + s[1:]
+}
+
+// isUnder reports whether path is prefix itself or a child path beneath it.
+// It keeps nav highlighting from matching a sibling whose name starts the same.
+func isUnder(path, prefix string) bool {
+	return path == prefix || strings.HasPrefix(path, prefix+"/")
 }
 
 func StaticHandler() http.Handler {

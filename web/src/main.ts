@@ -396,6 +396,128 @@ if (
   navigator.serviceWorker.register("/static/sw.js").catch(() => {});
 }
 
+/* Destructive forms carry data-confirm. The inline onsubmit handlers the app
+   used to rely on are blocked by the page's Content-Security-Policy, so this
+   delegated handler opens a styled modal dialog instead. */
+let confirmDialog: HTMLDialogElement | null = null
+let pendingConfirm: { resolve: (accepted: boolean) => void; returnFocus: HTMLElement | null } | null =
+  null
+
+function confirmDialogElement(): HTMLDialogElement | null {
+  if (typeof HTMLDialogElement === 'undefined') return null
+  if (confirmDialog) return confirmDialog
+
+  const dialog = document.createElement('dialog')
+  dialog.className = 'confirm-dialog'
+  dialog.setAttribute('aria-labelledby', 'confirm-dialog-title')
+  dialog.setAttribute('aria-describedby', 'confirm-dialog-message')
+
+  const form = document.createElement('form')
+  form.method = 'dialog'
+  form.className = 'confirm-dialog-card'
+
+  const title = document.createElement('h2')
+  title.id = 'confirm-dialog-title'
+  title.textContent = 'Please confirm'
+
+  const message = document.createElement('p')
+  message.id = 'confirm-dialog-message'
+  message.className = 'confirm-dialog-message'
+
+  const actions = document.createElement('div')
+  actions.className = 'confirm-dialog-actions'
+
+  const cancel = document.createElement('button')
+  cancel.type = 'submit'
+  cancel.value = 'cancel'
+  cancel.className = 'btn'
+  cancel.textContent = 'Cancel'
+
+  const accept = document.createElement('button')
+  accept.type = 'submit'
+  accept.value = 'confirm'
+  accept.className = 'btn btn-danger'
+  accept.dataset.confirmAccept = ''
+  accept.textContent = 'Confirm'
+
+  actions.append(cancel, accept)
+  form.append(title, message, actions)
+  dialog.append(form)
+
+  dialog.addEventListener('close', () => {
+    const current = pendingConfirm
+    pendingConfirm = null
+    if (!current) return
+    const accepted = dialog.returnValue === 'confirm'
+    if (!accepted && current.returnFocus?.isConnected) current.returnFocus.focus()
+    current.resolve(accepted)
+  })
+
+  document.body.append(dialog)
+  confirmDialog = dialog
+  return dialog
+}
+
+function askConfirmation(
+  message: string,
+  confirmLabel: string,
+  returnFocus: HTMLElement | null,
+): Promise<boolean> {
+  const dialog = confirmDialogElement()
+  if (!dialog) return Promise.resolve(window.confirm(message))
+
+  const messageEl = dialog.querySelector<HTMLElement>('#confirm-dialog-message')
+  if (messageEl) messageEl.textContent = message
+  const accept = dialog.querySelector<HTMLButtonElement>('[data-confirm-accept]')
+  if (accept) accept.textContent = confirmLabel
+
+  return new Promise<boolean>((resolve) => {
+    pendingConfirm = { resolve, returnFocus }
+    dialog.returnValue = ''
+    if (!dialog.open) dialog.showModal()
+    dialog.querySelector<HTMLButtonElement>('button[value="cancel"]')?.focus()
+  })
+}
+
+function confirmLabelFor(submitter: HTMLElement | null): string {
+  if (submitter instanceof HTMLButtonElement) {
+    return submitter.textContent?.trim() || 'Confirm'
+  }
+  if (submitter instanceof HTMLInputElement) {
+    return submitter.value.trim() || 'Confirm'
+  }
+  return 'Confirm'
+}
+
+const confirmedForms = new WeakSet<HTMLFormElement>()
+
+document.addEventListener('submit', (event) => {
+  const form = event.target
+  if (!(form instanceof HTMLFormElement)) return
+  const message = form.dataset.confirm
+  if (!message || confirmedForms.has(form)) return
+  event.preventDefault()
+  const submitter =
+    event instanceof SubmitEvent && event.submitter instanceof HTMLElement
+      ? event.submitter
+      : null
+  const returnFocus =
+    submitter ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
+  void askConfirmation(message, confirmLabelFor(submitter), returnFocus).then((accepted) => {
+    if (!accepted) return
+    confirmedForms.add(form)
+    try {
+      if (submitter) {
+        form.requestSubmit(submitter)
+      } else {
+        form.requestSubmit()
+      }
+    } finally {
+      confirmedForms.delete(form)
+    }
+  })
+})
+
 document.addEventListener('submit', (event) => {
   const form = (event.target as HTMLElement | null)?.closest<HTMLFormElement>(
     'form[data-offline-checkin]',

@@ -59,13 +59,21 @@ func New(c *catalog.Service) *Service {
 // database. limitPerType may lower the per-group cap; values <= 0 use the
 // hard caps.
 func (s *Service) Search(ctx context.Context, query string, limitPerType int) (Results, error) {
+	return s.SearchFiltered(ctx, query, catalog.SearchFilter{}, limitPerType)
+}
+
+// SearchFiltered is Search with optional drink facets. The facets narrow the
+// drink group; brands and styles still match the query text.
+func (s *Service) SearchFiltered(ctx context.Context, query string, filter catalog.SearchFilter, limitPerType int) (Results, error) {
 	out := Results{Drinks: []Item{}, Brands: []Item{}, Styles: []Item{}}
 	query = strings.TrimSpace(query)
 	if len([]rune(query)) < catalog.MinSearchLen {
 		return out, nil
 	}
 
-	drinks, err := s.catalog.Search(ctx, query, "", capFor(limitPerType, MaxDrinks))
+	filter.Query = query
+	filter.Limit = capFor(limitPerType, MaxDrinks)
+	drinks, err := s.catalog.SearchFiltered(ctx, filter)
 	if err != nil {
 		return out, err
 	}

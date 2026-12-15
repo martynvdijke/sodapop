@@ -4,7 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
+	"strings"
 
 	"sodapop/internal/catalog"
 )
@@ -38,6 +40,18 @@ func (s *Server) browseDrinksPage(w http.ResponseWriter, r *http.Request) {
 			total = fmt.Sprintf("%d sodas · page %d", n, page)
 		}
 	}
+	// Suggestions for the filter fields. A failed lookup only costs the
+	// datalist options, never the catalog page.
+	brands, _ := s.Catalog.ListBrands(r.Context())
+	styles, _ := s.Catalog.ListStyles(r.Context())
+	firstURL, prevURL, nextURL := "", "", ""
+	if page > 1 {
+		firstURL = browsePageURL(f, 1)
+		prevURL = browsePageURL(f, page-1)
+	}
+	if res.HasNext {
+		nextURL = browsePageURL(f, page+1)
+	}
 	s.render(w, r, http.StatusOK, "browse", map[string]any{
 		"Title": "Drinks",
 		"Mode":  "drinks",
@@ -51,12 +65,71 @@ func (s *Server) browseDrinksPage(w http.ResponseWriter, r *http.Request) {
 			"CaffeineFree": f.CaffeineFree,
 			"SugarFree":    f.SugarFree,
 		},
-		"Drinks":     res.Drinks,
-		"HasNext":    res.HasNext,
-		"NextPage":   page + 1,
-		"Count":      len(res.Drinks),
-		"TotalLabel": total,
+		"BrandOptions": brandFilterOptions(brands),
+		"StyleOptions": styleFilterOptions(styles),
+		"Drinks":       res.Drinks,
+		"HasNext":      res.HasNext,
+		"NextPage":     page + 1,
+		"FirstURL":     firstURL,
+		"PrevURL":      prevURL,
+		"NextURL":      nextURL,
+		"Count":        len(res.Drinks),
+		"TotalLabel":   total,
 	})
+}
+
+// catalogFilterOption is one suggestion in a slug filter field.
+type catalogFilterOption struct {
+	Slug string
+	Name string
+}
+
+func brandFilterOptions(brands []catalog.BrandSummary) []catalogFilterOption {
+	out := make([]catalogFilterOption, 0, len(brands))
+	for _, b := range brands {
+		out = append(out, catalogFilterOption{Slug: b.Slug, Name: b.Name})
+	}
+	return out
+}
+
+func styleFilterOptions(styles []catalog.StyleSummary) []catalogFilterOption {
+	out := []catalogFilterOption{}
+	for _, st := range styles {
+		out = append(out, catalogFilterOption{Slug: st.Slug, Name: st.Name})
+		for _, child := range st.Children {
+			out = append(out, catalogFilterOption{Slug: child.Slug, Name: child.Name})
+		}
+	}
+	return out
+}
+
+// browsePageURL rebuilds /drinks for another page while carrying the active
+// filters, so paging never silently drops a narrowing.
+func browsePageURL(f catalog.BrowseFilter, page int) string {
+	v := url.Values{}
+	v.Set("page", strconv.Itoa(page))
+	if s := strings.TrimSpace(f.Style); s != "" {
+		v.Set("style", s)
+	}
+	if s := strings.TrimSpace(f.Brand); s != "" {
+		v.Set("brand", s)
+	}
+	if s := strings.TrimSpace(f.Flavour); s != "" {
+		v.Set("flavour", s)
+	}
+	if s := strings.TrimSpace(f.Status); s != "" {
+		v.Set("status", s)
+	}
+	if s := strings.TrimSpace(f.Sort); s != "" {
+		v.Set("sort", s)
+	}
+	if f.CaffeineFree {
+		v.Set("caffeine_free", "1")
+	}
+	if f.SugarFree {
+		v.Set("sugar_free", "1")
+	}
+	return "/drinks?" + v.Encode()
 }
 
 // browseBrandsPage lists every brand with its drink count.
