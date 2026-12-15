@@ -1,3 +1,10 @@
+# [1.39.0](https://github.com/martynvdijke/sodapop/compare/v1.38.5...v1.39.0) (2026-12-15)
+
+
+### Features
+
+* **ui:** accessible confirmations, search facets and offline sign-out ([825b861](https://github.com/martynvdijke/sodapop/commit/825b861c7f2217c9d97e653b97043ada58696bd3))
+
 ## [1.38.5](https://github.com/martynvdijke/sodapop/compare/v1.38.4...v1.38.5) (2026-12-15)
 
 ## [1.38.4](https://github.com/martynvdijke/sodapop/compare/v1.38.3...v1.38.4) (2026-12-14)
