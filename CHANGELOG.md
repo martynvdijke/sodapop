@@ -1,3 +1,10 @@
+## [1.39.1](https://github.com/martynvdijke/sodapop/compare/v1.39.0...v1.39.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **deps:** update all non-major dependencies ([#46](https://github.com/martynvdijke/sodapop/issues/46)) ([eeacd57](https://github.com/martynvdijke/sodapop/commit/eeacd572521da7d21aec83b525c982c290c4f47c))
+
 # [1.39.0](https://github.com/martynvdijke/sodapop/compare/v1.38.5...v1.39.0) (2026-12-15)
 
 
