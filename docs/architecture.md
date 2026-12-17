@@ -13,7 +13,7 @@ Status: draft for review. Product scope: [product.md](product.md). Data model: [
 | Client behaviour | TS islands + service worker PWA | Barcode camera, offline queue, install prompt |
 | Mobile app | Flutter Android app in `mobile/` (`Riverpod`, `GoRouter`, `Dio`, `mobile_scanner`) | Same architecture as `board-games`/`dnd`; native ML Kit camera scan + Authelia OIDC |
 | Auth | Authelia OIDC (PKCE S256) + local email/password (`bcrypt`, email verification, `ALLOW_PASSWORD_FALLBACK`) | First-class OIDC SSO from `dnd`/`board-games` plus verified local signup |
-| Sessions | 32-byte opaque cookie (`sd_session`), SHA-256 at rest, per-session CSRF token | Existing house pattern across web and mobile WebView |
+| Sessions | 32-byte opaque cookie (`sd_session`), SHA-256 at rest, per-session CSRF token | Existing house pattern across web and mobile Custom Tab handoff |
 | AI ("opencode2") | `internal/ai` OpenCode Zen / OpenAI-compatible client, DB `ai_endpoints` (AES-GCM), `x-opencode-session` | Same subsystem as `dnd`: drink drafting, label extraction, tasting-note polish, recommendations |
 | Catalog | Local `drinks` catalog seeded/upserted from Open Food Facts | Offline-first reads, community edits |
 | Barcode | `BarcodeDetector` primary, `barcode-detector` (ZXing-C++ wasm) worker fallback, manual entry always | `BarcodeDetector` is not production-available on iOS Safari |
@@ -172,7 +172,7 @@ GET  /privacy                   privacy policy (public, no auth)
 GET  /terms                     terms of use (public, no auth)
 GET  /account/delete            how to delete an account, and what it removes (public, no auth)
 GET/POST /setup                 first-run admin creation (404 while a live admin exists)
-GET  /auth/oidc/login           start OIDC Authorization Code + PKCE S256
+GET  /auth/oidc/login           start OIDC Authorization Code + PKCE S256 (`?mobile=1` for app handoff)
 GET  /auth/oidc/callback        verify state/nonce/PKCE + JWKS ID token
 POST /auth/oidc/logout          clear session + redirect to OIDC end-session
 GET  /admin                     moderation overview (admin or moderator)
@@ -203,6 +203,7 @@ POST /admin/venues/merge        merge source venue into target (admin only)
 GET  /healthz /readyz /metrics
 GET  /api/openapi.json /api/docs
 GET  /api/v1/auth/oidc/status   public OIDC discovery for web + Flutter onboarding
+POST /api/v1/auth/mobile/exchange  redeem one-time OIDC callback code for a session + CSRF (2-minute TTL, single use)
 GET  /api/v1/public/drinks/{slug}   public read-only fact sheet (only published drinks; no list route)
 GET  /api/v1/me/export          caller's JSON export as an attachment (read scope)
 DELETE /api/v1/me               close the caller's account (write scope + verified email + handle confirm)
@@ -311,7 +312,7 @@ Rate limits (in-process token buckets, per IP + per user): login 5/60s, signup 3
 - Account deletion: shared `internal/account` service with the web and API; soft-delete `status=deleted`/`deleted_at`, delete sessions, revoke API and inbound tokens, then anonymise the row (email, handle, display name, bio, country, avatar, password) and drop identities, follows, friendships, blocks and notifications in one transaction. Shared content survives, detached from the identity. The last live admin is refused with `last_admin`. There is no purge job; the freed handle can be registered again.
 
 ### Sessions
-32 random bytes → cookie value; store SHA-256 hex in `sessions(token_hash PRIMARY KEY, user_id, csrf_token, created_at, last_seen_at, expires_at, ip, user_agent)`. Cookie `sd_session`, `HttpOnly`, `Secure` when HTTPS, `SameSite=Lax`, TTL 720h sliding with 5-minute write throttle. Cleanup ticker every 6h. Logout deletes row; "log out everywhere" deletes all rows for user.
+32 random bytes → cookie value; store SHA-256 hex in `sessions(token_hash PRIMARY KEY, user_id, csrf_token, created_at, last_seen_at, expires_at, ip, user_agent)`. Cookie `sd_session`, `HttpOnly`, `Secure` when HTTPS, `SameSite=Lax`, TTL `SESSION_TTL` default 2160h (90 days), sliding: when less than half the TTL remains the row is extended to a full TTL from now, with a 5-minute `last_seen_at` write throttle. Cookie MaxAge is the configured TTL. Cleanup ticker every 6h. Logout deletes row; "log out everywhere" deletes all rows for user.
 
 ### OIDC authentication (Authelia & standard providers)
 Modeled directly on `dnd` and `board-games`:
@@ -321,10 +322,10 @@ Modeled directly on `dnd` and `board-games`:
 - **Allowlists & role mapping:** enforces `ALLOWED_EMAILS` and `ALLOWED_DOMAINS` when configured. The first user on a fresh database becomes `admin`; on every OIDC login, if the `groups` claim contains `admins`, the user's role is promoted to `admin`.
 - **Recovery when the last admin is demoted:** OIDC group mapping can remove the last admin. `/setup` reopens whenever there are zero live admins (`role=admin`, active, not deleted), even if the historical `setup_complete` row exists. The next request or restart installs `SETUP_TOKEN` (or generates and logs a one-time token), and setup can create a replacement admin. This is the supported recovery path rather than blocking external demotion.
 - **Coexistence with local accounts:** when `OIDC_ENABLED=true`, `/login` shows **"Sign in with Authelia"** as the primary action. Local email+password signup/login and email verification remain available when `ALLOW_PASSWORD_FALLBACK=true` (default `true` when `OIDC_ENABLED=false`; explicit break-glass toggle when `OIDC_ENABLED=true`).
-- **Mobile & API discovery:** `GET /api/v1/auth/oidc/status` returns `{"enabled": true, "issuer": "...", "password_fallback": false}` so the Flutter Android onboarding screen can automatically present the Authelia WebView login flow.
+- **Mobile & API discovery:** `GET /api/v1/auth/oidc/status` returns `{"enabled": true, "issuer": "...", "password_fallback": false}` so the Flutter Android onboarding screen can start the system-browser Custom Tab flow. With `?mobile=1` the login route sets the short-lived HttpOnly `oidc_mobile=1` cookie; the callback creates a one-time 32-byte code (SHA-256 hex stored in `mobile_auth_codes`, 2-minute TTL, single use) and redirects to `sodapop://auth?code=…` (or `sodapop://auth?error=…`). `POST /api/v1/auth/mobile/exchange` atomically consumes the code, verifies the active user, creates a normal session (same TTL/sliding) and returns `data: {session, csrf, cookie, expires_at}` plus the `sd_session` cookie. Non-mobile callbacks keep the browser-session flow unchanged.
 
 ### API tokens
-Prefix `sd_`, 32-byte secret shown once, SHA-256 at rest, scopes `read`/`write`/`feed`, `revoked_at`, `last_used_at`. Used by the Flutter Android app, PWA offline sync, and CLI import. Authenticated WebView sessions can also mint a device-scoped `sd_` token via `POST /api/v1/auth/mobile-token` so the native Android app does not depend on WebView cookie lifetime.
+Prefix `sd_`, 32-byte secret shown once, SHA-256 at rest, scopes `read`/`write`/`feed`, `revoked_at`, `last_used_at`. Used by the Flutter Android app, PWA offline sync, and CLI import. A browser session created by the mobile OIDC exchange can also mint a device-scoped `sd_` token via `POST /api/v1/auth/mobile-token` with its cookie and CSRF token, so the native Android app does not depend on browser cookie lifetime.
 
 ### Public API, Swagger, and anti-scraping
 Interactive documentation is served at `GET /api/docs/` (Scalar/Swagger UI) from the OpenAPI 3.1 document at `GET /api/openapi.json`. Both are public. Every member data endpoint under `/api/v1` requires a Bearer `sd_` token. The only anonymous data routes are the read-only public preview (`/public/feed`, `/public/people`, `/public/users/{handle}`, `/public/users/{handle}/checkins`, `/public/checkins/{id}`, `/public/media/{id}`) and the opt-in public drink fact sheet at `GET /api/v1/public/drinks/{slug}`; all are IP rate limited and configured with `security: []`.
@@ -449,11 +450,11 @@ Ported directly from `dnd` (`dnd/ai/client.go`, `dnd/ent/schema/aiendpoint.go`, 
 
 Matches `board-games/mobile` and `dnd/mobile` (documented in [mobile.md](mobile.md)):
 
-- **Stack:** Flutter (Dart `^3.9.0`, Material 3), `flutter_riverpod`, `dio`, `flutter_secure_storage`, `shared_preferences`, `webview_flutter`, `mobile_scanner` (native Android CameraX + ML Kit barcode decoding with hardware torch/zoom), `geolocator` for one-shot Nearby location, `image_picker`, `video_player`, `connectivity_plus`.
+- **Stack:** Flutter (Dart `^3.9.0`, Material 3), `flutter_riverpod`, `dio`, `flutter_secure_storage`, `shared_preferences`, `flutter_web_auth_2`, `webview_flutter` (legal pages), `mobile_scanner` (native Android CameraX + ML Kit barcode decoding with hardware torch/zoom), `geolocator` for one-shot Nearby location, `image_picker`, `video_player`, `connectivity_plus`.
 - **Zero hardcoded server URL:** the onboarding screen starts with an empty server URL field, validates `http(s)` origin format, persists the normalized URL in `flutter_secure_storage`, and blocks API traffic until configured.
 - **Authentication:**
   - Probes `GET /api/v1/auth/config` and `GET /api/v1/auth/oidc/status` for the entered server URL.
-  - When OIDC is enabled, displays **"Sign in with Authelia"** as the primary button, opens `/auth/oidc/login` in an in-app WebView after clearing stale cookies, captures the `sd_session` cookie via the native Android cookie channel (`xyz.vandijke.sodapop/cookies`), and exchanges it for a long-lived device `sd_` Bearer token (`POST /api/v1/auth/mobile-token`).
+  - When OIDC is enabled, displays **"Sign in with Authelia"** as the primary button, opens `{BASE_URL}/auth/oidc/login?mobile=1` in the system browser Custom Tab via `flutter_web_auth_2` with callback scheme `sodapop`, receives `sodapop://auth?code=…` (or `?error=…`), redeems the code at `POST /api/v1/auth/mobile/exchange` for a session cookie + CSRF pair, then exchanges that pair for a long-lived device `sd_` Bearer token (`POST /api/v1/auth/mobile-token`). The Custom Tab shares Android's browser cookie jar, so the Authelia SSO session survives between app logins.
   - Also supports pasting a personal API token (`sd_…`), native registration with email verification and resend, native password-reset request, and email/password sign-in when `ALLOW_PASSWORD_FALLBACK=true`.
 - **Parity & offline:** native bottom nav (`Friends`, `Discover`, lifted lime `Scan` button, `You`), instant ML Kit GTIN-14 barcode scan → check-in sheet, AI tasting-note polish and AI draft sessions, photo or short-video check-in (video is online-only), and a `shared_preferences` check-in outbox with idempotency keys (photos up to 2 MiB, dropped with a message above that). Rich check-ins carry serving, venue, visibility and a 1,000-character note. The member surface includes drink detail with nutrition/gallery/native video, compare, friends and requests, comments with mentions and pagination, saved posts, lists with CRUD, passport stamps, badges, taste, insights, mixes, venues with photo/menu upload, Nearby from Discover with one-shot coarse/fine location and 0.5–25 km radius chips, account export and closure, account settings, app-wide theme, session revoke and blocked people. The Year in Soda screen takes its year chips from the recap payload's `years_with_data`, reads the year's badges from the payload instead of a second `GET /api/v1/badges` call, and states the fingerprint's scope from `fingerprint.whole_history`. Member editing is not in the app yet: check-in and comment edits, barcode contribution, saved searches, price entry and spend totals, and the follower/following lists remain web and API only. Offline reads cache the last feed and 30 drinks; the outbox flushes on reconnect or resume. Every API call carries a W3C `traceparent`. Admin surfaces are not in the app; there is no background location. Push is opt-in: with `FCM_*` defines the app initialises Firebase from explicit options (no `google-services.json`), registers the FCM token after sign-in and deletes it on sign-out; without them the push code path never runs.
 - **Branding:** vector adaptive launcher icon (`#B4E32C` lime fill + `#16241A` forest mark), Android 13+ monochrome themed icon, API 31+ splash screen.
@@ -464,7 +465,7 @@ Uppercase env, mostly unprefixed, loaded into a typed struct with `Validate()` a
 
 ```
 APP_NAME=sodapop  ENV=production  PORT=6291  BASE_URL=https://soda.example
-DATABASE_PATH=/data/sodapop.db  SESSION_SECRET=…  SESSION_TTL=720h
+DATABASE_PATH=/data/sodapop.db  SESSION_SECRET=…  SESSION_TTL=2160h
 SIGNUP_ENABLED=true  ALLOW_PASSWORD_FALLBACK=true  ALLOWED_EMAILS=  ALLOWED_DOMAINS=
 SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS SMTP_FROM SMTP_TLS
 OIDC_ENABLED OIDC_ISSUER_URL OIDC_CLIENT_ID OIDC_CLIENT_SECRET OIDC_CLIENT_SECRET_FILE OIDC_REDIRECT_URL OIDC_SCOPES="openid email profile groups"

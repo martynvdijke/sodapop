@@ -22,6 +22,19 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+/// Session material returned by the OIDC mobile code exchange.
+class MobileOidcSession {
+  const MobileOidcSession({
+    required this.session,
+    required this.csrf,
+    required this.cookie,
+  });
+
+  final String session;
+  final String csrf;
+  final String cookie;
+}
+
 class ApiClient {
   /// [dio] exists so tests can supply an adapter; production callers use the
   /// default client configured by [configure].
@@ -296,6 +309,38 @@ class ApiClient {
     final data = (_data(response) as Map).cast<String, dynamic>();
     return '${data['token']}';
   }
+
+  /// Redeems the one-time OIDC callback code for a browser session + CSRF.
+  Future<MobileOidcSession> exchangeMobileCode({
+    required String code,
+    required String serverUrl,
+  }) => _guard(() async {
+    final base = serverUrl.endsWith('/')
+        ? serverUrl.substring(0, serverUrl.length - 1)
+        : serverUrl;
+    final response = await _dio.post<dynamic>(
+      '$base/api/v1/auth/mobile/exchange',
+      data: {'code': code},
+      options: _options(auth: false),
+    );
+    final data = _data(response);
+    if (data is! Map) {
+      throw ApiException('Could not complete sign-in');
+    }
+    final map = data.cast<String, dynamic>();
+    final session = map['session'];
+    final csrf = map['csrf'];
+    final cookie = map['cookie'];
+    if (session is! String ||
+        session.isEmpty ||
+        csrf is! String ||
+        csrf.isEmpty ||
+        cookie is! String ||
+        !cookie.startsWith('sd_session=')) {
+      throw ApiException('Could not complete sign-in');
+    }
+    return MobileOidcSession(session: session, csrf: csrf, cookie: cookie);
+  });
 
   /// Exchanges the OIDC browser session cookie for a personal API token.
   Future<String> exchangeBrowserSession({

@@ -33,6 +33,17 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Receives the sodapop://auth callback from the OIDC Custom Tab flow. -->
+        <activity
+            android:name="com.linusu.flutter_web_auth_2.CallbackActivity"
+            android:exported="true">
+            <intent-filter android:label="flutter_web_auth_2">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="sodapop" android:host="auth"/>
+            </intent-filter>
+        </activity>
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="sodapop_default" />

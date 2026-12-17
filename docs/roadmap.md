@@ -120,7 +120,7 @@ P1 and P2 can run in parallel once P0 lands. P3 needs P2's catalog and a barcode
 - SMTP sender with direct TLS / STARTTLS / plain, HTML+text templates, dev mail sink in `data/mail/`.
 - Email outbox worker with exponential backoff and failure logging.
 - CSRF tokens per session and Origin checks; login/signup/reset rate limits.
-- First-class Authelia OIDC (`OIDC_ENABLED`, `.well-known/openid-configuration` discovery, PKCE S256, HMAC-signed state/nonce cookie, RS256 JWKS verification, `email_verified=true` gate, auto-link/provision by email, `admins` group → `admin` role sync, `ALLOWED_EMAILS`/`ALLOWED_DOMAINS`, `ALLOW_PASSWORD_FALLBACK`, `/api/v1/auth/oidc/status`, and `/api/v1/auth/mobile-token`).
+- First-class Authelia OIDC (`OIDC_ENABLED`, `.well-known/openid-configuration` discovery, PKCE S256, HMAC-signed state/nonce cookie, RS256 JWKS verification, `email_verified=true` gate, auto-link/provision by email, `admins` group → `admin` role sync, `ALLOWED_EMAILS`/`ALLOWED_DOMAINS`, `ALLOW_PASSWORD_FALLBACK`, `/api/v1/auth/oidc/status`, `/api/v1/auth/mobile/exchange` and `/api/v1/auth/mobile-token`).
 - Profile settings: display name, handle, bio, avatar upload stub, default visibility.
 
 **Exit criteria**
@@ -280,14 +280,14 @@ P1 and P2 can run in parallel once P0 lands. P3 needs P2's catalog and a barcode
 
 **Build**
 - `mobile/` Flutter project (`pubspec.yaml`, Dart `^3.9.0`, Material 3, `flutter_riverpod`, `go_router`, `dio`, `flutter_secure_storage`, `shared_preferences`, `webview_flutter`, `mobile_scanner`, `image_picker`).
-- Onboarding screen with **zero hardcoded default server URL**, URL validation/normalization, `GET /api/v1/auth/oidc/status` discovery, primary **“Sign in with Authelia”** button (in-app WebView `/auth/oidc/login`, native Android cookie capture channel `xyz.vandijke.sodapop/cookies`, `POST /api/v1/auth/mobile-token` exchange), plus `sd_` personal API token paste and optional password fallback.
+- Onboarding screen with **zero hardcoded default server URL**, URL validation/normalization, `GET /api/v1/auth/oidc/status` discovery, primary **“Sign in with Authelia”** button (system-browser Custom Tab `/auth/oidc/login?mobile=1`, `sodapop://auth` callback, `POST /api/v1/auth/mobile/exchange`, `POST /api/v1/auth/mobile-token` exchange), plus `sd_` personal API token paste and optional password fallback.
 - 4-slot bottom navigation shell (`Friends`, `Discover`, lifted lime `Scan` button, `You`) styled with Sodapop's lime/forest tokens (`#B4E32C` / `#16241A` / `#F2F4E6` / `#0C130E`).
 - Native `mobile_scanner` CameraX + ML Kit barcode scanner with torch/zoom, GTIN-14 normalization, GS1 check-digit validation, local cache + `/api/v1/barcodes/{gtin}` resolution, and unknown-soda creation + AI drafting sheet.
 - Quarter-star check-in bottom sheet with one-photo upload, AI tasting-note polish, and a `shared_preferences` offline outbox with idempotency keys.
 - Native Android polish: vector adaptive launcher icon, Android 13 monochrome icon, API 31+ splash screen, `.github/workflows/flutter-android.yaml` CI, and `.releaserc.yaml` + `.github/workflows/release.yaml` APK release asset attachment.
 
 **Exit criteria**
-- Onboarding starts blank, rejects malformed URLs, detects Authelia OIDC, completes WebView sign-in, and stores the `sd_` token in secure storage.
+- Onboarding starts blank, rejects malformed URLs, detects Authelia OIDC, completes Custom Tab sign-in, and stores the `sd_` token in secure storage.
 - Native camera scan resolves a known EAN-13/UPC-A barcode in < 300 ms from cache and submits a check-in.
 - Offline check-ins queued in Android airplane mode replay idempotently on reconnect.
 - `flutter analyze` and `flutter test` pass in CI; release workflow builds `sodapop-<version>-android.apk`.

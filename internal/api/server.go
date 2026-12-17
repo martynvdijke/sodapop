@@ -120,6 +120,7 @@ func (s *Server) Register(mux *http.ServeMux) {
 	s.route(mux, "POST /api/v1/auth/password/reset/confirm", s.authPasswordResetConfirm)
 	s.route(mux, "POST /api/v1/auth/token", s.passwordToken)
 	s.route(mux, "POST /api/v1/auth/mobile-token", s.mobileToken)
+	s.route(mux, "POST /api/v1/auth/mobile/exchange", s.mobileAuthExchange)
 
 	s.route(mux, "GET /api/v1/me", s.protect("read", false, s.me))
 	s.route(mux, "GET /api/v1/me/export", s.protect("read", false, s.meExport))

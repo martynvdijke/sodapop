@@ -328,6 +328,34 @@ class AuthController extends Notifier<AuthState> {
     }
   }
 
+  /// Redeems the OIDC callback's one-time code for a browser session, then
+  /// reuses [completeOidc] to mint and persist the device token.
+  Future<bool> completeOidcWithCode(String code) async {
+    if (state.serverUrl.isEmpty) {
+      state = state.copyWith(busy: false, error: 'Connect to a server first');
+      return false;
+    }
+    state = state.copyWith(busy: true, clearError: true);
+    try {
+      final handoff = await ref
+          .read(apiProvider)
+          .exchangeMobileCode(code: code, serverUrl: state.serverUrl);
+      return await completeOidc(handoff.cookie, handoff.csrf);
+    } catch (error) {
+      state = state.copyWith(
+        busy: false,
+        error: ApiClient.describe(error).message,
+      );
+      return false;
+    }
+  }
+
+  /// Shows an auth-flow error after the Custom Tab returns before the code
+  /// exchange starts (for example a callback `error=` token).
+  void reportError(String message) {
+    state = state.copyWith(busy: false, error: message);
+  }
+
   Future<bool> signInWithDemo() =>
       signInWithPassword(state.demoHandle, state.demoPassword);
 

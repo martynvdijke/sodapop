@@ -85,6 +85,11 @@ func addCredentials(t *testing.T, database *db.DB, userID string) {
 		"share-"+userID, userID, "passport", "token-"+userID, db.Now()); err != nil {
 		t.Fatalf("share link: %v", err)
 	}
+	if _, err := database.SQL.ExecContext(ctx,
+		`INSERT INTO mobile_auth_codes (code_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)`,
+		"code-"+userID, userID, db.Now(), db.Now()); err != nil {
+		t.Fatalf("mobile auth code: %v", err)
+	}
 }
 
 func TestDeleteClosesAccountAndRevokesCredentials(t *testing.T) {
@@ -135,6 +140,14 @@ func TestDeleteClosesAccountAndRevokesCredentials(t *testing.T) {
 	}
 	if !revoked.Valid {
 		t.Error("share link was not revoked")
+	}
+	var mobileCodes int
+	if err := database.SQL.QueryRowContext(ctx,
+		`SELECT count(*) FROM mobile_auth_codes WHERE user_id = ?`, u.ID).Scan(&mobileCodes); err != nil {
+		t.Fatalf("mobile auth codes: %v", err)
+	}
+	if mobileCodes != 0 {
+		t.Errorf("mobile auth codes = %d, want 0", mobileCodes)
 	}
 }
 

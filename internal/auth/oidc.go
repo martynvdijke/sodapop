@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/coreos/go-oidc/v3/oidc"
@@ -21,7 +22,34 @@ import (
 	"sodapop/internal/telemetry"
 )
 
-const oidcStateCookie = "sd_oidc_state"
+const (
+	oidcStateCookie       = "sd_oidc_state"
+	oidcMobileCookie      = "oidc_mobile"
+	oidcCookieMaxAge      = 600
+	mobileAuthCallbackURL = "sodapop://auth"
+)
+
+func isMobileOIDC(r *http.Request) bool {
+	c, err := r.Cookie(oidcMobileCookie)
+	return err == nil && c.Value == "1"
+}
+
+func (s *Service) setOIDCCookie(w http.ResponseWriter, r *http.Request, name, value string, maxAge int) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     name,
+		Value:    value,
+		Path:     "/",
+		MaxAge:   maxAge,
+		HttpOnly: true,
+		Secure:   isHTTPS(r),
+		SameSite: http.SameSiteLaxMode,
+	})
+}
+
+func (s *Service) clearOIDCCookies(w http.ResponseWriter, r *http.Request) {
+	s.setOIDCCookie(w, r, oidcStateCookie, "", -1)
+	s.setOIDCCookie(w, r, oidcMobileCookie, "", -1)
+}
 
 // OIDC wraps discovery, the OAuth2 config and the ID token verifier.
 type OIDC struct {
@@ -83,6 +111,7 @@ func (s *Service) InitOIDC(ctx context.Context) error {
 
 // BeginLogin stores signed state/nonce/PKCE data and redirects to the provider.
 func (s *Service) BeginLogin(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
 	if s.OIDC == nil || !s.OIDC.Enabled {
 		http.Error(w, "OIDC is not enabled", http.StatusNotFound)
 		return
@@ -95,15 +124,14 @@ func (s *Service) BeginLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	payload, _ := json.Marshal(state)
 	cookieVal := s.sign(payload)
-	http.SetCookie(w, &http.Cookie{
-		Name:     oidcStateCookie,
-		Value:    cookieVal,
-		Path:     "/",
-		MaxAge:   600,
-		HttpOnly: true,
-		Secure:   isHTTPS(r),
-		SameSite: http.SameSiteLaxMode,
-	})
+	s.setOIDCCookie(w, r, oidcStateCookie, cookieVal, oidcCookieMaxAge)
+	// A Custom Tab handoff asks the callback to return a one-time code to the
+	// sodapop:// scheme instead of establishing a browser session.
+	if r.URL.Query().Get("mobile") == "1" {
+		s.setOIDCCookie(w, r, oidcMobileCookie, "1", oidcCookieMaxAge)
+	} else {
+		s.setOIDCCookie(w, r, oidcMobileCookie, "", -1)
+	}
 	url := s.OIDC.OAuth.AuthCodeURL(state.State,
 		oauth2.SetAuthURLParam("nonce", state.Nonce),
 		oauth2.SetAuthURLParam("code_challenge", pkceChallenge(state.Verifier)),
@@ -112,71 +140,94 @@ func (s *Service) BeginLogin(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, url, http.StatusFound)
 }
 
-// CompleteLogin handles the OIDC callback and establishes a session.
+// CompleteLogin handles the OIDC callback and establishes a session (or, for
+// the mobile flag, hands a one-time code back to the app's callback URL).
 func (s *Service) CompleteLogin(ctx context.Context, w http.ResponseWriter, r *http.Request) error {
+	w.Header().Set("Cache-Control", "no-store")
+	mobile := isMobileOIDC(r)
+	fail := func(code string, err error) error {
+		s.clearOIDCCookies(w, r)
+		if mobile {
+			http.Redirect(w, r, mobileAuthCallbackURL+"?error="+url.QueryEscape(code), http.StatusFound)
+			return nil
+		}
+		return err
+	}
 	if s.OIDC == nil || !s.OIDC.Enabled {
-		return errors.New("oidc is not enabled")
+		return fail("oidc_disabled", errors.New("oidc is not enabled"))
 	}
 	// oauth2.Exchange and the verifier's key fetch both read the HTTP client
 	// from the context, so one injection covers the whole callback.
 	ctx = oidc.ClientContext(ctx, telemetry.HTTPClient(http.DefaultClient, "oidc"))
 	cookie, err := r.Cookie(oidcStateCookie)
 	if err != nil {
-		return errors.New("missing oidc state cookie")
+		return fail("oidc_state", errors.New("missing oidc state cookie"))
 	}
 	payload, err := s.verifySigned(cookie.Value)
 	if err != nil {
-		return errors.New("invalid oidc state cookie")
+		return fail("oidc_state", errors.New("invalid oidc state cookie"))
 	}
 	var st oidcState
 	if err := json.Unmarshal(payload, &st); err != nil {
-		return err
+		return fail("oidc_state", err)
 	}
 	if r.URL.Query().Get("state") != st.State {
-		return errors.New("oidc state mismatch")
+		return fail("oidc_state", errors.New("oidc state mismatch"))
 	}
-	http.SetCookie(w, &http.Cookie{Name: oidcStateCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true})
 
 	code := r.URL.Query().Get("code")
 	if code == "" {
-		return errors.New("missing authorization code")
+		return fail("oidc_failed", errors.New("missing authorization code"))
 	}
 	token, err := s.OIDC.OAuth.Exchange(ctx, code, oauth2.VerifierOption(st.Verifier))
 	if err != nil {
-		return fmt.Errorf("oidc exchange: %w", err)
+		return fail("oidc_failed", fmt.Errorf("oidc exchange: %w", err))
 	}
 	rawID, ok := token.Extra("id_token").(string)
 	if !ok || rawID == "" {
-		return errors.New("provider returned no id_token")
+		return fail("oidc_failed", errors.New("provider returned no id_token"))
 	}
 	idToken, err := s.OIDC.Verifier.Verify(ctx, rawID)
 	if err != nil {
-		return fmt.Errorf("oidc verify: %w", err)
+		return fail("oidc_failed", fmt.Errorf("oidc verify: %w", err))
 	}
 	var claims oidcClaims
 	if err := idToken.Claims(&claims); err != nil {
-		return err
+		return fail("oidc_failed", err)
 	}
 	if !claims.EmailVerified {
-		return errors.New("provider has not verified this email address")
+		return fail("oidc_email", errors.New("provider has not verified this email address"))
 	}
 	email := strings.ToLower(strings.TrimSpace(claims.Email))
 	if email == "" {
-		return errors.New("provider returned no email")
+		return fail("oidc_email", errors.New("provider returned no email"))
 	}
 	if !s.emailAllowed(email) {
-		return errors.New("this email address is not allowed")
+		return fail("oidc_email", errors.New("this email address is not allowed"))
 	}
 
 	u, err := s.linkOIDCUser(ctx, idToken.Subject, email, claims)
 	if err != nil {
-		return err
+		return fail("oidc_failed", err)
+	}
+	if u.Status != "active" || u.DeletedAt != nil {
+		return fail("oidc_inactive", ErrAccountDisabled)
+	}
+	if mobile {
+		appCode, err := s.CreateMobileAuthCode(ctx, u.ID)
+		if err != nil {
+			return fail("oidc_handoff", err)
+		}
+		s.clearOIDCCookies(w, r)
+		http.Redirect(w, r, mobileAuthCallbackURL+"?code="+url.QueryEscape(appCode), http.StatusFound)
+		return nil
 	}
 	res, err := s.CreateSession(ctx, u.ID, clientIP(r), r.UserAgent())
 	if err != nil {
-		return err
+		return fail("oidc_session", err)
 	}
 	s.SetSessionCookie(w, r, res.Token, res.ExpiresAt)
+	s.clearOIDCCookies(w, r)
 
 	next := st.Next
 	if next == "" {

@@ -3933,10 +3933,86 @@
         ]
       }
     },
+    "/api/v1/auth/mobile/exchange": {
+      "post": {
+        "summary": "Redeem a one-time OIDC mobile handoff code for a session",
+        "description": "Accepts `{\"code\":\"...\"}` from the Android Custom Tab callback. The code is single-use, expires after two minutes and is stored only as a SHA-256 hash. Returns the `sd_session` cookie value, session token and CSRF token under `data`, and sets the `sd_session` HttpOnly cookie with the configured session TTL. The app passes `cookie` and `csrf` to `POST /api/v1/auth/mobile-token` to obtain a personal `sd_` token.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "code"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "description": "One-time handoff code from sodapop://auth?code=..."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Session created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "session",
+                        "csrf",
+                        "cookie"
+                      ],
+                      "properties": {
+                        "session": {
+                          "type": "string"
+                        },
+                        "csrf": {
+                          "type": "string"
+                        },
+                        "cookie": {
+                          "type": "string",
+                          "description": "sd_session=<session>"
+                        },
+                        "expires_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid, expired or already-used code"
+          },
+          "403": {
+            "description": "Account disabled"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/auth/mobile-token": {
       "post": {
         "summary": "Exchange a browser session for a personal token",
-        "description": "Requires the `sd_session` cookie and the per-session CSRF token. Used by the Flutter Android app after Authelia WebView sign-in.",
+        "description": "Requires the `sd_session` cookie and the per-session CSRF token. Used by the Flutter Android app after the Custom Tab OIDC handoff (`POST /api/v1/auth/mobile/exchange`).",
         "security": [],
         "parameters": [
           {

@@ -140,6 +140,15 @@ func (s *Service) CreateSession(ctx context.Context, userID, ip, ua string) (*Se
 	return s.CreateSessionWithClient(ctx, s.Client, userID, ip, ua)
 }
 
+// sessionTTL returns the configured lifetime, falling back to the project
+// default when a test or partial config leaves it unset or invalid.
+func (s *Service) sessionTTL() time.Duration {
+	if s != nil && s.Cfg != nil && s.Cfg.SessionTTL > 0 {
+		return s.Cfg.SessionTTL
+	}
+	return config.DefaultSessionTTL
+}
+
 // CreateSessionWithClient creates a session through the supplied client, which
 // may be a transaction client. It keeps cookie/TTL behaviour identical to
 // CreateSession.
@@ -149,7 +158,7 @@ func (s *Service) CreateSessionWithClient(ctx context.Context, client *ent.Clien
 	}
 	token := RandomToken(32)
 	csrf := RandomToken(32)
-	expires := time.Now().UTC().Add(s.Cfg.SessionTTL)
+	expires := time.Now().UTC().Add(s.sessionTTL())
 	_, err := client.Session.Create().
 		SetTokenHash(HashToken(token)).
 		SetUserID(userID).
@@ -165,13 +174,24 @@ func (s *Service) CreateSessionWithClient(ctx context.Context, client *ent.Clien
 }
 
 // SetSessionCookie writes the session cookie using the project-wide flags.
+// MaxAge follows the configured session TTL so the browser keeps the cookie
+// for the same lifetime the database row is issued.
 func (s *Service) SetSessionCookie(w http.ResponseWriter, r *http.Request, token string, expires time.Time) {
+	ttl := s.sessionTTL()
+	now := time.Now().UTC()
+	if expires.IsZero() || !expires.After(now) {
+		expires = now.Add(ttl)
+	}
+	maxAge := int(ttl.Seconds())
+	if maxAge < 1 {
+		maxAge = 1
+	}
 	http.SetCookie(w, &http.Cookie{
 		Name:     SessionCookie,
 		Value:    token,
 		Path:     "/",
 		Expires:  expires,
-		MaxAge:   int(time.Until(expires).Seconds()),
+		MaxAge:   maxAge,
 		HttpOnly: true,
 		Secure:   isHTTPS(r),
 		SameSite: http.SameSiteLaxMode,
@@ -203,10 +223,22 @@ func (s *Service) CurrentSession(ctx context.Context, r *http.Request) (*ent.Ses
 	if err != nil {
 		return nil, nil, err
 	}
+	now := time.Now().UTC()
 	expires, err := time.Parse(time.RFC3339, sess.ExpiresAt)
-	if err != nil || time.Now().UTC().After(expires) {
+	if err != nil || now.After(expires) {
 		_ = s.Client.Session.DeleteOne(sess).Exec(ctx)
 		return nil, nil, sql.ErrNoRows
+	}
+	// Sliding expiration: once half the configured lifetime has elapsed,
+	// extend the row to a full TTL from now. Throttling to the halfway point
+	// keeps this off the hot path for the first half of every session.
+	ttl := s.sessionTTL()
+	if expires.Sub(now) < ttl/2 {
+		newExpires := now.Add(ttl)
+		newExpiresText := newExpires.Format(time.RFC3339)
+		if _, err := s.Client.Session.UpdateOneID(sess.ID).SetExpiresAt(newExpiresText).Save(ctx); err == nil {
+			sess.ExpiresAt = newExpiresText
+		}
 	}
 	u, err := s.Client.User.Query().
 		Where(user.ID(sess.UserID), user.DeletedAtIsNil()).

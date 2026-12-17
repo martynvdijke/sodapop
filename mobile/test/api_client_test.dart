@@ -1778,6 +1778,54 @@ void main() {
       expect(request.data, {'token': 'tok', 'new_password': 'new-secret-123'});
     });
 
+    test('redeems an OIDC handoff code for session material', () async {
+      final h = _Harness(
+        body: jsonEncode({
+          'data': {
+            'session': 'sess-1',
+            'csrf': 'csrf-1',
+            'cookie': 'sd_session=sess-1',
+            'expires_at': '2026-12-17T10:00:00Z',
+          },
+        }),
+        status: 200,
+      );
+
+      final session = await h.api.exchangeMobileCode(
+        code: 'one-time-code',
+        serverUrl: 'https://soda.test',
+      );
+
+      final request = h.adapter.requests.single;
+      expect(request.method, 'POST');
+      expect(request.path, endsWith('/api/v1/auth/mobile/exchange'));
+      expect(request.headers['Authorization'], isNull);
+      expect(request.data, {'code': 'one-time-code'});
+      expect(session.session, 'sess-1');
+      expect(session.csrf, 'csrf-1');
+      expect(session.cookie, 'sd_session=sess-1');
+    });
+
+    test('maps an invalid OIDC handoff code to ApiException', () async {
+      final h = _Harness(
+        body:
+            '{"error":{"code":"invalid_code","message":"the sign-in code is invalid or expired"}}',
+        status: 400,
+      );
+
+      await expectLater(
+        h.api.exchangeMobileCode(
+          code: 'replayed',
+          serverUrl: 'https://soda.test',
+        ),
+        throwsA(
+          isA<ApiException>()
+              .having((e) => e.code, 'code', 'invalid_code')
+              .having((e) => e.statusCode, 'statusCode', 400),
+        ),
+      );
+    });
+
     test('maps registration_conflict to ApiException', () async {
       final h = _Harness(
         body:

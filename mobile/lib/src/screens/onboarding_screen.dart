@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../api/api_client.dart';
 import '../auth/auth_controller.dart';
-import '../auth/oidc_webview_screen.dart';
+import '../auth/oidc_flow.dart';
 import '../auth/server_defaults.dart';
 import '../theme/soda_theme.dart';
 import 'password_reset_screen.dart';
@@ -65,16 +67,28 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   Future<void> _oidc() async {
-    final result = await Navigator.of(context).push<Map<String, String>>(
-      MaterialPageRoute(
-        builder: (_) =>
-            OidcWebViewScreen(serverUrl: ref.read(authProvider).serverUrl),
-      ),
-    );
-    if (result == null || !mounted) return;
-    await ref
-        .read(authProvider.notifier)
-        .completeOidc(result['cookie']!, result['csrf']!);
+    final auth = ref.read(authProvider.notifier);
+    final serverUrl = ref.read(authProvider).serverUrl;
+    try {
+      final raw = await ref.read(oidcBrowserAuthProvider)(
+        '$serverUrl/auth/oidc/login?mobile=1',
+        oidcCallbackScheme,
+      );
+      if (!mounted) return;
+      final callback = parseOidcCallback(raw);
+      if (!callback.isSuccess) {
+        auth.reportError(oidcErrorMessage(callback.error!));
+        return;
+      }
+      await auth.completeOidcWithCode(callback.code!);
+    } on PlatformException catch (error) {
+      if (error.code.toUpperCase() == 'CANCELED') return;
+      if (!mounted) return;
+      auth.reportError('Single sign-on did not complete. Please try again.');
+    } catch (error) {
+      if (!mounted) return;
+      auth.reportError(ApiClient.describe(error).message);
+    }
   }
 
   Future<void> _openRegister() async {

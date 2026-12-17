@@ -13,7 +13,7 @@ The `mobile/` directory contains the native Flutter Android companion app for So
 - **Location:** `geolocator` for a one-shot Nearby query using coarse or fine permission only. There is no background location and no stored position.
 - **Connectivity:** `connectivity_plus: ^7.3.2` triggers offline outbox flush and app-resume refresh.
 - **Push (optional):** `firebase_core` + `firebase_messaging`, initialised from `--dart-define` values with no `google-services.json`; omitted defines leave push disabled.
-- **OIDC WebView:** `webview_flutter: ^4.14.1` + Kotlin `MethodChannel("xyz.vandijke.sodapop/cookies")` on `MainActivity` to read the HttpOnly `sd_session` from Android `CookieManager`.
+- **OIDC Custom Tab:** `flutter_web_auth_2: ^6.0.0` opens the system browser at `{serverUrl}/auth/oidc/login?mobile=1` and returns to `sodapop://auth` via `com.linusu.flutter_web_auth_2.CallbackActivity`. `webview_flutter: ^4.14.1` remains only for the server's legal pages.
 - **Barcode scanner:** `mobile_scanner: ^7.0.0` (Android CameraX + Google ML Kit with torch and zoom).
 - **Typography & Theme:** Material 3 type scale with Sodapop's fresh lime palette (`#B4E32C` primary fill, `#16241A` forest ink, `#F2F4E6` light cream canvas, `#0C130E` dark canvas, `#E85D26` tangerine rating accent). The saved theme preference (`system`, `light`, `dark`) is applied app-wide.
 
@@ -25,8 +25,8 @@ mobile/
 ├── analysis_options.yaml
 ├── android/
 │   └── app/src/main/
-│       ├── AndroidManifest.xml          # INTERNET, CAMERA, POST_NOTIFICATIONS; label "Sodapop"
-│       ├── kotlin/.../MainActivity.kt   # CookieManager bridge for sd_session
+│       ├── AndroidManifest.xml          # INTERNET, CAMERA, POST_NOTIFICATIONS, sodapop://auth callback; label "Sodapop"
+│       ├── kotlin/.../MainActivity.kt   # notification channel setup
 │       └── res/                         # adaptive + monochrome launcher, splash
 ├── lib/
 │   ├── main.dart
@@ -36,7 +36,7 @@ mobile/
 │       │   └── models.dart              # drinks, check-ins, comments, lists, settings, passport
 │       ├── auth/
 │       │   ├── auth_controller.dart     # Riverpod state, OIDC status probe, logout
-│       │   └── oidc_webview_screen.dart # Authelia WebView + sd_session → sd_ token exchange
+│       │   └── oidc_flow.dart           # Custom Tab launcher + sodapop://auth callback parsing
 │       ├── offline/
 │       │   ├── checkin_outbox.dart      # shared_preferences queue with idempotency keys
 │       │   └── read_cache.dart          # last feed and last 30 viewed drinks
@@ -86,11 +86,11 @@ mobile/
 
 1. **Default server:** the server URL defaults to `https://sodapop.vandijke.xyz` on a fresh install. A saved server always wins. Submission validates a non-empty `http://` or `https://` origin, strips trailing slashes, and blocks API calls while unconfigured.
 2. **Public preview:** **Browse without signing in** opens a read-only Public/People shell backed by `/api/v1/public/*`. It lists only public pours from authors who opted into a public profile, and offers no toast, save, comment, or scan controls. **Sign in** returns to onboarding.
-3. **OIDC discovery (`GET /api/v1/auth/config`):** once the origin is valid the app probes the endpoint. The same response reports whether the hosted demo account is available. When OIDC is enabled, **Sign in with Authelia** is the primary lime CTA. Tapping it clears WebView cookies, opens `{serverUrl}/auth/oidc/login`, detects the redirect back, reads `sd_session` through the native cookie channel, calls `POST /api/v1/auth/mobile-token`, and stores the device-scoped `sd_` token in secure storage.
+3. **OIDC discovery (`GET /api/v1/auth/config`):** once the origin is valid the app probes the endpoint. The same response reports whether the hosted demo account is available. When OIDC is enabled, **Sign in with Authelia** is the primary lime CTA. Tapping it opens `{serverUrl}/auth/oidc/login?mobile=1` in the system browser Custom Tab (`flutter_web_auth_2`, callback `sodapop://auth`), receives `?code=…` or `?error=…`, calls `POST /api/v1/auth/mobile/exchange` with the code, then uses the returned session cookie and CSRF token to call `POST /api/v1/auth/mobile-token` and stores the device-scoped `sd_` token in secure storage.
 4. **Demo account:** when `demo.enabled` is true, **Try the demo account** signs in with the shared handle and password returned by the server (on the hosted instance, `demo` / `demo`). The credentials are public by design; posting with them is still a normal authenticated write.
 5. **Password and token fallback:** when `password_fallback` is true, email/handle + password is available. A personal `sd_…` token from `/settings/tokens` can always be pasted and is verified with `GET /api/v1/me`.
 6. **Registration and reset:** **New here? Create an account** opens the native registration screen (`POST /api/v1/auth/register`). It supports display name, handle, email, and a 10+ character password, then shows either an inbox/verification state with a 60-second resend cooldown or a created state. **Forgot password?** requests a reset link with an enumeration-safe confirmation. Verification and reset links land on the server's web pages.
-7. **Sign out and server switch:** clearing credentials deletes the token, clears WebView cookies, and prefills the saved server URL on onboarding.
+7. **Sign out and server switch:** clearing credentials deletes the token and prefills the saved server URL on onboarding.
 
 ## 4. Member surface
 

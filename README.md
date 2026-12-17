@@ -104,7 +104,7 @@ Shipped on top of v1.1. See [docs/product.md](docs/product.md) for the product s
 | [docs/architecture.md](docs/architecture.md) | Go 1.27 + Ent ORM + SQLite migrations, HTTP surface including nearby, account lifecycle and the public drink route, indexability rules, Home Assistant webhook auth, Authelia OIDC + local email verification, OFF v3.6, OpenCode ("opencode2") AI, OTel, Umami, Docker/CI |
 | [docs/data-model.md](docs/data-model.md) | Ent ORM schemas (`ent/schema/`), versioned migration registry (`internal/db/migrations.go` plus `internal/db/migrations/*.sql`, through `0010`), `schema_consistency_test.go`, and full resulting SQLite DDL + FTS5 + views |
 | [docs/design-direction.md](docs/design-direction.md) | Fresh lime visual system (`#B4E32C` fill, `#16241A` forest ink, `#F2F4E6` cream / `#0C130E` dark), typography, components, scanner overlay, accessibility |
-| [docs/mobile.md](docs/mobile.md) | Flutter Android app (`mobile/`): zero-default server onboarding, OIDC WebView + `sd_` token exchange, native registration and reset, `mobile_scanner` ML Kit, Nearby with one-shot location, account export/closure, full member parity, offline check-in outbox and read cache, APK CI/release |
+| [docs/mobile.md](docs/mobile.md) | Flutter Android app (`mobile/`): server onboarding, OIDC Custom Tab + one-time code + `sd_` token exchange, native registration and reset, `mobile_scanner` ML Kit, Nearby with one-shot location, account export/closure, full member parity, offline check-in outbox and read cache, APK CI/release |
 | [docs/roadmap.md](docs/roadmap.md) | Dependency graph and phases `P0`–`P11` with build lists, exit criteria, shipped v1.1–v1.9 status, and definition of done |
 
 ## Highlights

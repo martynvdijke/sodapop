@@ -12,6 +12,9 @@ import (
 	"time"
 )
 
+// DefaultSessionTTL is the fallback lifetime for browser and device sessions.
+const DefaultSessionTTL = 90 * 24 * time.Hour
+
 // Config is the fully resolved runtime configuration.
 type Config struct {
 	AppName    string
@@ -132,7 +135,7 @@ func Load() (*Config, error) {
 		DemoUserPassword: env("DEMO_USER_PASSWORD", "demo"),
 		DemoUserEmail:    strings.ToLower(strings.TrimSpace(env("DEMO_USER_EMAIL", "demo@sodapop.local"))),
 	}
-	c.SessionTTL = envDuration("SESSION_TTL", 720*time.Hour)
+	c.SessionTTL = envDuration("SESSION_TTL", DefaultSessionTTL)
 	if c.EmailDevDir == "" {
 		// The dev sink must live on the writable data volume. A relative
 		// default would resolve under the read-only working directory.
@@ -223,7 +226,7 @@ func envBool(key string, def bool) bool {
 
 func envDuration(key string, def time.Duration) time.Duration {
 	if v, ok := os.LookupEnv(key); ok && v != "" {
-		if d, err := time.ParseDuration(v); err == nil {
+		if d, err := time.ParseDuration(v); err == nil && d > 0 {
 			return d
 		}
 	}

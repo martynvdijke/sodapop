@@ -266,7 +266,7 @@ Ported from `dnd` (`internal/ai`), completely optional and hidden whenever `ai_e
 ### 5.12 Flutter Android app (`mobile/`)
 
 Companion Android client modeled on `board-games/mobile` and `dnd/mobile` (full spec in [mobile.md](mobile.md)):
-- **Onboarding**: starts with an empty server URL field (zero hardcoded default URL), validates and normalizes `http(s)` URLs, probes `GET /api/v1/auth/oidc/status`, and offers **“Sign in with Authelia”** (in-app WebView + native cookie capture + `sd_` device token exchange) alongside personal API token (`sd_…`) and optional password fallback.
+- **Onboarding**: starts with an empty server URL field (zero hardcoded default URL), validates and normalizes `http(s)` URLs, probes `GET /api/v1/auth/oidc/status`, and offers **“Sign in with Authelia”** (system-browser Custom Tab + one-time code exchange + `sd_` device token) alongside personal API token (`sd_…`) and optional password fallback.
 - **Native barcode scanner**: uses `mobile_scanner` (CameraX + ML Kit) with hardware torch and pinch-to-zoom, normalizing scans to GTIN-14 and resolving against the same local cache → `/api/v1/barcodes/{gtin}` ladder.
 - **Feature parity**: 4-slot bottom navigation (`Friends`, lifted lime `Scan`, `Discover`, `You`), quarter-star check-in sheet with photo attachment, AI tasting-note polish and an offline check-in queue with idempotency keys (photos up to 2 MiB included), and lime/forest Material 3 theme (`#B4E32C` / `#16241A` / `#F2F4E6` / `#0C130E`). The v1.2 app adds check-in detail with comments, other-user profiles with follow and block, notification actions, lists, saved venues, venue search/detail, insights, taste twins, passport/badges and mixes. It has an authenticated media path (`ApiClient.mediaUrl` → `/api/v1/media/{id}`); short video clips are shown as a "watch on web" notice. The v1.9 app adds Nearby from Discover, using a one-shot coarse or fine location with 0.5–25 km radius chips, distance buckets and pagination, plus account export and closure in Settings. Admin tools are not in the app. Android push is optional: when the build supplies Firebase defines, the app registers its FCM token after sign-in and removes it on sign-out; without them push stays off and nothing else changes.
 
@@ -361,7 +361,7 @@ Rules: `UMAMI_URL`/`UMAMI_WEBSITE_ID` unset disables injection entirely; `analyt
 - Truncated (`finish_reason == "length"`) or empty AI responses return a clear `ai_output_truncated` error without persisting a broken assistant turn.
 
 **Flutter Android (`mobile/`)**
-- Onboarding starts with an empty server URL field, rejects invalid URLs, probes `/api/v1/auth/oidc/status`, and signs in via Authelia WebView or `sd_` token.
+- Onboarding starts with an empty server URL field, rejects invalid URLs, probes `/api/v1/auth/oidc/status`, and signs in via Authelia Custom Tab or `sd_` token.
 - Native `mobile_scanner` decodes EAN-13/UPC-A to GTIN-14 and opens the check-in sheet; offline check-ins replay idempotently on reconnect.
 
 **Catalog and scanning**

@@ -151,6 +151,10 @@ func (s *Service) deleteSQL(ctx context.Context, userID string) error {
 		now, userID); err != nil {
 		return err
 	}
+	if _, err := tx.ExecContext(ctx,
+		`DELETE FROM mobile_auth_codes WHERE user_id = ?`, userID); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 
