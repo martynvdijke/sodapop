@@ -1,3 +1,10 @@
+## [1.39.2](https://github.com/martynvdijke/sodapop/compare/v1.39.1...v1.39.2) (2026-12-17)
+
+
+### Bug Fixes
+
+* **auth:** persist sessions for 90 days and use browser OIDC on Android ([d4b7a77](https://github.com/martynvdijke/sodapop/commit/d4b7a77afef89eacef284bf48160497c3eb740f4))
+
 ## [1.39.1](https://github.com/martynvdijke/sodapop/compare/v1.39.0...v1.39.1) (2026-12-16)
 
 
