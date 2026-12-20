@@ -116,11 +116,31 @@ granted. Internal testing does not count towards it.
 
 ## Uploading
 
-The release workflow builds `app-release.aab` and publishes it to the track in
-`vars.GOOGLE_PLAY_TRACK` (default `internal`) with `vars.GOOGLE_PLAY_RELEASE_STATUS`
-(default `completed`), so a normal release needs no manual step. A manual upload
-is only needed for the very first bundle of a brand-new app, which Play requires
-through the Console.
+`.github/workflows/release.yaml` calls `.github/workflows/play-store.yaml` after
+semantic-release cuts a tag. The Play workflow checks out the tag, builds a signed
+`app-release.aab` and uploads it to the configured track. The release `android` job also
+builds the APK and App Bundle for the GitHub Release and the `app-release-aab` artifact;
+the Play workflow rebuilds from the same tag so it can also publish a tag manually.
+
+- Defaults: `vars.GOOGLE_PLAY_TRACK` (else `internal`),
+  `vars.GOOGLE_PLAY_RELEASE_STATUS` (else `completed`) and
+  `vars.ANDROID_PACKAGE_NAME` (else `xyz.vandijke.sodapop`).
+- Signing and upload secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
+  `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` and `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`.
+  Without the keystore and service-account secrets the publish job is skipped with a
+  warning; once configured, a failed upload fails the release workflow.
+- Manual publishing: **Actions → Play Store → Run workflow** with `version` (without
+  `v`; the `vX.Y.Z` tag must exist), an optional `build-number`, `track` (`internal`,
+  `alpha`, `beta` or `production`) and `status` (`completed` goes live on the track,
+  `draft` uploads without publishing). Use it to publish an existing tag without cutting
+  a new release.
+- The version code defaults to the git commit count at the tag and must exceed the
+  highest code already on Play (the workflow enforces a floor of 74); pass `build-number`
+  to override it. Play rejects a reused version code, so a replacement build needs a
+  higher one.
+
+A manual Console upload is only needed for the very first bundle of a brand-new app,
+which Play requires through the Console.
 
 ## Service account
 

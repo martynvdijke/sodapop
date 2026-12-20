@@ -103,6 +103,8 @@ cleartext disabled. CI runs the same flow in
 Release signing reads `android/key.properties`; without it `flutter build appbundle`
 fails in CI rather than shipping a bundle Play would reject. CI attaches the
 signed APK (`sodapop-<version>-android.apk`) to GitHub Releases and keeps the
-matching App Bundle as the `app-release-aab` workflow artifact — it is a
-submission format, so it is uploaded to the Play track named in
-`GOOGLE_PLAY_TRACK` rather than offered for download.
+matching App Bundle as the `app-release-aab` workflow artifact. `.github/workflows/play-store.yaml`
+rebuilds that bundle from the release tag and uploads it to the Play track named
+in `GOOGLE_PLAY_TRACK` (default `internal`), or to a chosen track when run
+manually from **Actions → Play Store → Run workflow**. See
+[`docs/play-store.md`](../docs/play-store.md).
