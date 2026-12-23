@@ -7,6 +7,10 @@ import '../api/api_client.dart';
 /// Firebase client configuration supplied at build time through
 /// `--dart-define`. The values come from the Firebase console; no
 /// `google-services.json` is needed.
+///
+/// The public Android app values for the Sodapop Firebase project are built-in
+/// defaults so release builds work without CI secrets. Any non-empty
+/// `--dart-define` still overrides them.
 class FirebasePushConfig {
   const FirebasePushConfig({
     required this.apiKey,
@@ -16,6 +20,13 @@ class FirebasePushConfig {
     this.storageBucket = '',
   });
 
+  /// Public Firebase Android client identifiers (not secrets).
+  static const defaultApiKey = 'AIzaSyAopc9T34HjP_Y4aveg4Mij-ZaFOE0hndM';
+  static const defaultAppId = '1:1042903989286:android:bcb1f4673724b5bf2bbae7';
+  static const defaultMessagingSenderId = '1042903989286';
+  static const defaultProjectId = 'apps-c1341';
+  static const defaultStorageBucket = 'apps-c1341.firebasestorage.app';
+
   final String apiKey;
   final String appId;
   final String messagingSenderId;
@@ -24,8 +35,8 @@ class FirebasePushConfig {
 
   bool get hasStorageBucket => storageBucket.isNotEmpty;
 
-  /// Returns `null` when the required defines are missing or blank, which is
-  /// the signal to skip Firebase entirely. [storageBucket] is optional.
+  /// Builds the config from the compile-time defines, falling back to the
+  /// public Android Firebase project values when a define is missing or blank.
   static FirebasePushConfig? fromDefines({
     String apiKey = const String.fromEnvironment('FCM_API_KEY'),
     String appId = const String.fromEnvironment('FCM_APP_ID'),
@@ -35,19 +46,17 @@ class FirebasePushConfig {
     String projectId = const String.fromEnvironment('FCM_PROJECT_ID'),
     String storageBucket = const String.fromEnvironment('FCM_STORAGE_BUCKET'),
   }) {
-    final key = apiKey.trim();
-    final app = appId.trim();
-    final sender = messagingSenderId.trim();
-    final project = projectId.trim();
-    if (key.isEmpty || app.isEmpty || sender.isEmpty || project.isEmpty) {
-      return null;
+    String pick(String value, String fallback) {
+      final trimmed = value.trim();
+      return trimmed.isEmpty ? fallback : trimmed;
     }
+
     return FirebasePushConfig(
-      apiKey: key,
-      appId: app,
-      messagingSenderId: sender,
-      projectId: project,
-      storageBucket: storageBucket.trim(),
+      apiKey: pick(apiKey, defaultApiKey),
+      appId: pick(appId, defaultAppId),
+      messagingSenderId: pick(messagingSenderId, defaultMessagingSenderId),
+      projectId: pick(projectId, defaultProjectId),
+      storageBucket: pick(storageBucket, defaultStorageBucket),
     );
   }
 }

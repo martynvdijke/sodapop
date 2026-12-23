@@ -10,8 +10,9 @@ import 'push_service.dart';
 @pragma('vm:entry-point')
 Future<void> sodapopBackgroundPushHandler(RemoteMessage message) async {}
 
-/// Initialises Firebase when all FCM defines are present. Missing config or a
-/// failed initialisation leaves push disabled without affecting the app.
+/// Initialises Firebase with the compile-time defines or the built-in Android
+/// project defaults. Missing config or a failed initialisation leaves push
+/// disabled without affecting the app.
 ///
 /// This Dart-only path keeps delivery working while the process is alive. A
 /// push that cold-starts a force-stopped app reaches the native FCM service
