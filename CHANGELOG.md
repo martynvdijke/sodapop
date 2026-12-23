@@ -1,3 +1,10 @@
+## [1.39.7](https://github.com/martynvdijke/sodapop/compare/v1.39.6...v1.39.7) (2026-12-23)
+
+
+### Bug Fixes
+
+* **mobile:** default Android Firebase config for FCM ([#50](https://github.com/martynvdijke/sodapop/issues/50)) ([bed71b9](https://github.com/martynvdijke/sodapop/commit/bed71b933c31e2170109eaa5a6b448f5e7b63dbb))
+
 ## [1.39.6](https://github.com/martynvdijke/sodapop/compare/v1.39.5...v1.39.6) (2026-12-23)
 
 ## [1.39.5](https://github.com/martynvdijke/sodapop/compare/v1.39.4...v1.39.5) (2026-12-22)
