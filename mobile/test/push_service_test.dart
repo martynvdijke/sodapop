@@ -85,31 +85,51 @@ Future<void> _settle() => Future<void>.delayed(Duration.zero);
 
 void main() {
   group('FirebasePushConfig.fromDefines', () {
-    test('is null when every define is missing', () {
-      expect(
-        FirebasePushConfig.fromDefines(
+    test(
+      'falls back to the public Android config when defines are missing',
+      () {
+        final config = FirebasePushConfig.fromDefines(
           apiKey: '',
           appId: '',
           messagingSenderId: '',
           projectId: '',
-        ),
-        isNull,
-      );
-    });
+          storageBucket: '',
+        );
 
-    test('is null when a required define is blank', () {
+        expect(config, isNotNull);
+        expect(config!.apiKey, FirebasePushConfig.defaultApiKey);
+        expect(config.appId, FirebasePushConfig.defaultAppId);
+        expect(
+          config.messagingSenderId,
+          FirebasePushConfig.defaultMessagingSenderId,
+        );
+        expect(config.projectId, FirebasePushConfig.defaultProjectId);
+        expect(config.storageBucket, FirebasePushConfig.defaultStorageBucket);
+        expect(config.hasStorageBucket, isTrue);
+      },
+    );
+
+    test('falls back for blank required defines individually', () {
+      final config = FirebasePushConfig.fromDefines(
+        apiKey: ' ',
+        appId: 'app',
+        messagingSenderId: '  ',
+        projectId: 'project',
+        storageBucket: ' ',
+      );
+
+      expect(config, isNotNull);
+      expect(config!.apiKey, FirebasePushConfig.defaultApiKey);
+      expect(config.appId, 'app');
       expect(
-        FirebasePushConfig.fromDefines(
-          apiKey: ' key ',
-          appId: 'app',
-          messagingSenderId: '  ',
-          projectId: 'project',
-        ),
-        isNull,
+        config.messagingSenderId,
+        FirebasePushConfig.defaultMessagingSenderId,
       );
+      expect(config.projectId, 'project');
+      expect(config.storageBucket, FirebasePushConfig.defaultStorageBucket);
     });
 
-    test('builds a trimmed config and treats the bucket as optional', () {
+    test('builds a trimmed config from explicit defines', () {
       final config = FirebasePushConfig.fromDefines(
         apiKey: ' key ',
         appId: ' app ',
@@ -123,7 +143,7 @@ void main() {
       expect(config.appId, 'app');
       expect(config.messagingSenderId, '123');
       expect(config.projectId, 'project');
-      expect(config.hasStorageBucket, isFalse);
+      expect(config.storageBucket, FirebasePushConfig.defaultStorageBucket);
     });
 
     test('keeps an optional bucket when provided', () {

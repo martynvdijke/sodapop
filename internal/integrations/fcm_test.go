@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"sort"
 	"strings"
 	"testing"
@@ -455,6 +456,57 @@ func TestSendFCMRetriesOnceWithFreshToken(t *testing.T) {
 	}
 	if len(authHeaders) != 2 || authHeaders[0] != "Bearer token-1" || authHeaders[1] != "Bearer token-2" {
 		t.Fatalf("authorization headers = %v", authHeaders)
+	}
+}
+
+func TestSendFCMPayloadTargetsAppNotificationChannel(t *testing.T) {
+	svc, _, ctx := newTestService(t)
+	enableTestFCM(t, svc)
+
+	var sent fcmMessage
+	svc.HTTP = &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		switch req.URL.Host {
+		case "oauth2.googleapis.com":
+			return stubResponse(http.StatusOK, `{"access_token":"token-1","expires_in":3600}`), nil
+		case "fcm.googleapis.com":
+			if err := json.NewDecoder(req.Body).Decode(&sent); err != nil {
+				t.Errorf("decode FCM payload: %v", err)
+			}
+			return stubResponse(http.StatusOK, `{"name":"projects/x/messages/1"}`), nil
+		default:
+			return nil, fmt.Errorf("unexpected host %s", req.URL.Host)
+		}
+	})}
+
+	pruned, err := svc.SendFCM(ctx, testDeviceToken("payload"), "title", "body", "/notifications")
+	if err != nil || pruned {
+		t.Fatalf("SendFCM = %v, %v; want false, nil", pruned, err)
+	}
+	if got := sent.Message.Android.Notification.ChannelID; got != fcmChannelID {
+		t.Fatalf("channel_id = %q, want %q", got, fcmChannelID)
+	}
+	if got := sent.Message.Data["url"]; got != "/notifications" {
+		t.Fatalf("data.url = %q, want %q", got, "/notifications")
+	}
+	if sent.Message.Notification.Title != "title" || sent.Message.Notification.Body != "body" {
+		t.Fatalf("notification = %+v", sent.Message.Notification)
+	}
+}
+
+func TestFCMChannelIDMatchesAndroidManifestAndNativeChannel(t *testing.T) {
+	manifest, err := os.ReadFile("../../mobile/android/app/src/main/AndroidManifest.xml")
+	if err != nil {
+		t.Fatalf("read AndroidManifest.xml: %v", err)
+	}
+	if !strings.Contains(string(manifest), `android:value="`+fcmChannelID+`"`) {
+		t.Fatalf("AndroidManifest.xml does not declare default notification channel %q", fcmChannelID)
+	}
+	activity, err := os.ReadFile("../../mobile/android/app/src/main/kotlin/xyz/vandijke/sodapop/MainActivity.kt")
+	if err != nil {
+		t.Fatalf("read MainActivity.kt: %v", err)
+	}
+	if !strings.Contains(string(activity), `"`+fcmChannelID+`"`) {
+		t.Fatalf("MainActivity.kt does not create notification channel %q", fcmChannelID)
 	}
 }
 
