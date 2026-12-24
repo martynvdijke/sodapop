@@ -1,0 +1,64 @@
+{{define "content"}}
+<section class="narrow">
+  <p class="eyebrow">Device sign-in</p>
+  {{if eq .State "approved"}}
+    <h1>Device approved</h1>
+    <p class="banner success" role="status">You're signed in on your device. You can close this tab and return to the app.</p>
+  {{else if eq .State "denied"}}
+    <h1>Sign-in cancelled</h1>
+    <p class="banner" role="status">Nothing was approved. You can close this tab and start again from the device if you change your mind.</p>
+  {{else if eq .State "pending"}}
+    <h1>Approve this sign-in</h1>
+    <p class="lede">Check the code matches the one shown on your device before approving.</p>
+    <div class="card">
+      <p class="eyebrow">Code</p>
+      <p><strong><code style="font-size:1.75rem;letter-spacing:.18em">{{.Code}}</code></strong></p>
+      <dl>
+        <div><dt>Device</dt><dd>{{.DeviceName}}</dd></div>
+        {{if .DeviceIP}}<div><dt>Requesting address</dt><dd>{{.DeviceIP}}</dd></div>{{end}}
+        {{if .RequestedAt}}<div><dt>Requested</dt><dd><time datetime="{{.RequestedAt}}">{{.RequestedAt}}</time></dd></div>{{end}}
+        <div><dt>Signed in as</dt><dd>{{.Email}}</dd></div>
+      </dl>
+    </div>
+    <p class="banner warn" role="note">Only approve if you started this sign-in from your own device. Approving gives that device access to your account.</p>
+    <form method="post" action="/auth/device/approve" class="stack">
+      <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+      <label>Confirm code
+        <input name="code" type="text" value="{{.Code}}" maxlength="9" autocomplete="off" placeholder="ABC123" spellcheck="false" autocapitalize="characters" required>
+      </label>
+      <button class="btn btn-primary btn-block" type="submit">Approve sign-in</button>
+    </form>
+    <form method="post" action="/auth/device/deny" class="stack">
+      <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+      <label>Confirm code to cancel
+        <input name="code" type="text" value="{{.Code}}" maxlength="9" autocomplete="off" placeholder="ABC123" spellcheck="false" autocapitalize="characters" required>
+      </label>
+      <button class="btn btn-block" type="submit">Cancel sign-in</button>
+    </form>
+    <p class="muted">The code expires after 10 minutes. You can revoke the paired device's token later in Settings.</p>
+  {{else}}
+    <h1>{{if eq .State "expired"}}Sign-in expired{{else if eq .State "invalid"}}Sign-in unavailable{{else}}Enter your device code{{end}}</h1>
+    {{if eq .State "entry"}}
+      <p class="lede">Enter the 6-character code shown on the device you want to sign in, then approve it here.</p>
+    {{else}}
+      {{if .Message}}<p class="banner error" role="alert">{{.Message}}</p>{{end}}
+      <p class="lede">Enter the 6-character code shown on your device to try again.</p>
+    {{end}}
+    <form method="post" action="/auth/device/approve" class="stack">
+      <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+      <label>6-character code
+        <input name="code" type="text" value="{{.Code}}" maxlength="9" autocomplete="off" placeholder="ABC123" spellcheck="false" autocapitalize="characters" required {{if eq .State "entry"}}autofocus{{end}}>
+      </label>
+      <button class="btn btn-primary btn-block" type="submit">Approve sign-in</button>
+    </form>
+    <form method="post" action="/auth/device/deny" class="stack">
+      <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+      <label>6-character code to cancel
+        <input name="code" type="text" value="{{.Code}}" maxlength="9" autocomplete="off" placeholder="ABC123" spellcheck="false" autocapitalize="characters" required>
+      </label>
+      <button class="btn btn-block" type="submit">Cancel sign-in</button>
+    </form>
+    <p class="muted">Only approve a code you requested on your own device. Codes expire after 10 minutes.</p>
+  {{end}}
+</section>
+{{end}}

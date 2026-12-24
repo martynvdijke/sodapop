@@ -31,15 +31,16 @@ func TestSchemaConsistency(t *testing.T) {
 		known[table.Name] = true
 	}
 	rawOnly := map[string]bool{
-		"schema_migrations":  true,
-		"drinks_fts":         true,
-		"drinks_fts_data":    true,
-		"drinks_fts_idx":     true,
-		"drinks_fts_content": true,
-		"drinks_fts_docsize": true,
-		"drinks_fts_config":  true,
-		"share_links":        true,
-		"mobile_auth_codes":  true,
+		"schema_migrations":     true,
+		"drinks_fts":            true,
+		"drinks_fts_data":       true,
+		"drinks_fts_idx":        true,
+		"drinks_fts_content":    true,
+		"drinks_fts_docsize":    true,
+		"drinks_fts_config":     true,
+		"share_links":           true,
+		"mobile_auth_codes":     true,
+		"device_authorizations": true,
 	}
 	seen := 0
 	for rows.Next() {

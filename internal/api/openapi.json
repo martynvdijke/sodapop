@@ -3899,6 +3899,135 @@
         ]
       }
     },
+    "/auth/device/start": {
+      "post": {
+        "summary": "Start a 6-character device pairing request",
+        "description": "Public Device Pairing v1 endpoint. Accepts an optional `{\"device_name\":\"...\"}` and returns a 32-byte device code plus a 6-character user code (`ABCDEFGHJKLMNPQRSTUVWXYZ23456789`) to enter at `/auth/device`. Codes expire after 600 seconds; poll every 2 seconds.",
+        "security": [],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "device_name": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Pairing request created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "device_code",
+                    "user_code",
+                    "verification_uri",
+                    "verification_uri_complete",
+                    "expires_in",
+                    "interval"
+                  ],
+                  "properties": {
+                    "device_code": {
+                      "type": "string"
+                    },
+                    "user_code": {
+                      "type": "string"
+                    },
+                    "verification_uri": {
+                      "type": "string"
+                    },
+                    "verification_uri_complete": {
+                      "type": "string"
+                    },
+                    "expires_in": {
+                      "type": "integer"
+                    },
+                    "interval": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many pairing attempts"
+          }
+        },
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/device/poll": {
+      "post": {
+        "summary": "Poll a device pairing request for an approved token",
+        "description": "Public Device Pairing v1 endpoint. Pending requests answer 400 `authorization_pending` (Retry-After 2), fast polls answer `slow_down` (Retry-After 5), and terminal failures use `access_denied`, `expired_token` or `invalid_grant`. Approval is consumed atomically once and returns a scoped `sd_` personal API token (read, write, feed) with `token_type: Bearer`.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "device_code"
+                ],
+                "properties": {
+                  "device_code": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Approved and consumed; returns the bearer token and user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "token": {
+                      "type": "string"
+                    },
+                    "token_type": {
+                      "type": "string"
+                    },
+                    "expires_in": {
+                      "type": "integer"
+                    },
+                    "user": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "authorization_pending, slow_down, access_denied, expired_token or invalid_grant"
+          },
+          "429": {
+            "description": "Too many pairing polls"
+          }
+        },
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/auth/oidc/status": {
       "get": {
         "summary": "Discover whether Authelia OIDC is enabled",

@@ -124,6 +124,10 @@ func (s *Server) Register(mux *http.ServeMux) {
 	s.route(mux, "POST /api/v1/auth/token", s.passwordToken)
 	s.route(mux, "POST /api/v1/auth/mobile-token", s.mobileToken)
 	s.route(mux, "POST /api/v1/auth/mobile/exchange", s.mobileAuthExchange)
+	// Device Pairing v1: public JSON endpoints with their own OAuth-style
+	// errors and rate limits, deliberately outside cookie/CSRF/API-token auth.
+	s.route(mux, "POST /auth/device/start", s.deviceStart)
+	s.route(mux, "POST /auth/device/poll", s.devicePoll)
 
 	s.route(mux, "GET /api/v1/me", s.protect("read", false, s.me))
 	s.route(mux, "GET /api/v1/me/export", s.protect("read", false, s.meExport))

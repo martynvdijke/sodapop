@@ -113,6 +113,12 @@ func (s *Server) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /auth/oidc/callback", s.oidcCallback)
 	mux.HandleFunc("POST /auth/oidc/logout", s.logout)
 
+	// Device pairing approval page and CSRF-protected approve/deny forms.
+	// Registered before other page routes so it is never shadowed by a fallback.
+	mux.HandleFunc("GET /auth/device", s.deviceApprovalPage)
+	mux.HandleFunc("POST /auth/device/approve", s.deviceApprove)
+	mux.HandleFunc("POST /auth/device/deny", s.deviceDeny)
+
 	mux.HandleFunc("GET /search", s.requireUser(s.searchPage))
 	mux.HandleFunc("GET /drinks/{slug}", s.requireUser(s.drinkPage))
 	mux.HandleFunc("POST /drinks/{slug}/favourite", s.requireUser(s.drinkFavourite))
