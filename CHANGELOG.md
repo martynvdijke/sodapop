@@ -1,3 +1,10 @@
+# [1.43.0](https://github.com/martynvdijke/sodapop/compare/v1.42.0...v1.43.0) (2026-12-24)
+
+
+### Features
+
+* **cast:** add Chromecast playback for check-in media ([#54](https://github.com/martynvdijke/sodapop/issues/54)) ([0e39e17](https://github.com/martynvdijke/sodapop/commit/0e39e179176cc2df6e4602f73f8fee62e7746361))
+
 # [1.42.0](https://github.com/martynvdijke/sodapop/compare/v1.41.0...v1.42.0) (2026-12-24)
 
 
