@@ -1,3 +1,10 @@
+# [1.42.0](https://github.com/martynvdijke/sodapop/compare/v1.41.0...v1.42.0) (2026-12-24)
+
+
+### Features
+
+* **auth:** add 6-character device pairing login ([#53](https://github.com/martynvdijke/sodapop/issues/53)) ([12575b1](https://github.com/martynvdijke/sodapop/commit/12575b123ecc9d60468ca29b3bd3e21bf1236c68))
+
 # [1.41.0](https://github.com/martynvdijke/sodapop/compare/v1.40.1...v1.41.0) (2026-12-24)
 
 
