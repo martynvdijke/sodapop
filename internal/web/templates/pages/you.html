@@ -7,8 +7,9 @@
     <span class="profile-avatar" aria-hidden="true">{{if .User.DisplayName}}{{initial .User.DisplayName}}{{else}}{{initial .User.Handle}}{{end}}</span>
   {{end}}
   <h1>{{if .User.DisplayName}}{{.User.DisplayName}}{{else}}@{{.User.Handle}}{{end}}</h1>
+  <a class="btn btn-small you-edit" href="/settings">Edit profile</a>
 </div>
-<p class="muted">@{{.User.Handle}} · joined {{.User.CreatedAt}}{{if .User.Country}} · {{.User.Country}}{{end}}</p>
+<p class="muted">@{{.User.Handle}} · joined <time datetime="{{.User.CreatedAt}}">{{monthYear .User.CreatedAt}}</time>{{if .User.Country}} · {{.User.Country}}{{end}}</p>
 
 <section class="stat-grid">
   <div><strong>{{.Stats.Checkins}}</strong><span>check-ins</span></div>
@@ -29,6 +30,37 @@
 </div>
 
 {{if .RecapNudgeYear}}<p class="recap-nudge"><a href="/recap/{{.RecapNudgeYear}}">Look back at {{.RecapNudgeYear}} in soda</a></p>{{end}}
+
+<h2>Recent check-ins</h2>
+{{range .Recent}}
+  <div class="card list-row">
+    <div><strong><a href="/drinks/{{.DrinkSlug}}">{{.DrinkName}}</a></strong><div class="muted"><time datetime="{{.CreatedAt}}">{{date .CreatedAt}}</time> · {{.Visibility}}</div></div>
+    <span class="rating-pill">{{if .Rating}}{{stars .Rating}}{{else}}Not rated{{end}}</span>
+  </div>
+{{else}}<div class="empty"><p>No check-ins yet.</p></div>{{end}}
+
+<h2>Badges</h2>
+<div class="badge-grid">
+{{range .Badges}}
+  <div class="badge-tile{{if .Earned}} earned{{end}}">
+    <strong>{{.Name}}</strong>
+    <div class="muted">{{.Description}}</div>
+    {{if .Earned}}{{if gt .Level 1}}<div class="pill" style="margin-top:.5rem">Level {{.Level}}</div>{{end}}
+      <div class="pill" style="margin-top:.5rem">Earned {{.AwardedAt}}</div>
+    {{else}}
+      <div class="muted" style="margin-top:.5rem">{{.Progress}} / {{.Target}}</div>
+      <div class="progress"><span style="width:{{.Percent}}%"></span></div>
+    {{end}}
+  </div>
+{{else}}<div class="empty"><p>No badges defined yet.</p></div>{{end}}
+</div>
+
+<h2>Activity</h2>
+{{range .Activity}}
+  <div class="card list-row">
+    <div>{{if .URL}}<strong><a href="{{.URL}}">{{.Label}}</a></strong>{{else}}<strong>{{.Label}}</strong>{{end}}<div class="muted"><time datetime="{{.CreatedAt}}">{{dateTime .CreatedAt}}</time> · {{.Kind}}</div></div>
+  </div>
+{{else}}<div class="empty"><p>No activity yet.</p></div>{{end}}
 
 <section class="share-panel" aria-labelledby="share-you">
   <h2 id="share-you">Share your cards</h2>
@@ -76,37 +108,6 @@
     <p class="muted">No active share links yet.</p>
   {{end}}
 </section>
-
-<h2>Badges</h2>
-<div class="badge-grid">
-{{range .Badges}}
-  <div class="badge-tile{{if .Earned}} earned{{end}}">
-    <strong>{{.Name}}</strong>
-    <div class="muted">{{.Description}}</div>
-    {{if .Earned}}{{if gt .Level 1}}<div class="pill" style="margin-top:.5rem">Level {{.Level}}</div>{{end}}
-      <div class="pill" style="margin-top:.5rem">Earned {{.AwardedAt}}</div>
-    {{else}}
-      <div class="muted" style="margin-top:.5rem">{{.Progress}} / {{.Target}}</div>
-      <div class="progress"><span style="width:{{.Percent}}%"></span></div>
-    {{end}}
-  </div>
-{{else}}<div class="empty"><p>No badges defined yet.</p></div>{{end}}
-</div>
-
-<h2>Recent check-ins</h2>
-{{range .Recent}}
-  <div class="card list-row">
-    <div><strong><a href="/drinks/{{.DrinkSlug}}">{{.DrinkName}}</a></strong><div class="muted">{{.CreatedAt}} · {{.Visibility}}</div></div>
-    <span class="rating-pill">{{if .Rating}}{{stars .Rating}}{{else}}Not rated{{end}}</span>
-  </div>
-{{else}}<div class="empty"><p>No check-ins yet.</p></div>{{end}}
-
-<h2>Activity</h2>
-{{range .Activity}}
-  <div class="card list-row">
-    <div>{{if .URL}}<strong><a href="{{.URL}}">{{.Label}}</a></strong>{{else}}<strong>{{.Label}}</strong>{{end}}<div class="muted">{{.CreatedAt}} · {{.Kind}}</div></div>
-  </div>
-{{else}}<div class="empty"><p>No activity yet.</p></div>{{end}}
 
 <h2>Account</h2>
 <p class="muted">Email: {{.User.Email}}{{if .User.EmailVerifiedAt}} ✓ verified{{else}} · unverified{{end}}</p>

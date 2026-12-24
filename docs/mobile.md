@@ -1,6 +1,6 @@
 # Sodapop — Flutter Android App (`mobile/`)
 
-The `mobile/` directory contains the native Flutter Android companion app for Sodapop. It talks exclusively to a self-hosted Sodapop server over `/api/v1` and `/auth/oidc/*`, and covers the same member surface as the web app apart from admin tools. It also ships a read-only public preview for signed-out users. Native push and admin surfaces are not in the app.
+The `mobile/` directory contains the native Flutter Android companion app for Sodapop. It talks exclusively to a self-hosted Sodapop server over `/api/v1` and `/auth/oidc/*`, and covers the same member surface as the web app apart from admin moderation. It also ships a read-only public preview for signed-out users. Native push is not in the app. A read-only admin overview is available too: admins and moderators reach it from Settings, while moderation actions stay web-only.
 
 ## 1. Architecture & Stack
 
@@ -47,7 +47,7 @@ mobile/
 │       │   ├── onboarding_screen.dart   # server URL → OIDC / password / token, register, reset
 │       │   ├── register_screen.dart     # native registration + verification states
 │       │   ├── password_reset_screen.dart
-│       │   ├── feed_screen.dart         # friends feed, toast, save, comments link
+│       │   ├── feed_screen.dart         # Friends/Following tabs, toast, save, comments link
 │       │   ├── scanner_screen.dart      # camera + manual GTIN, AI drafting for unknown codes
 │       │   ├── checkin_sheet.dart       # rating, serving, venue, visibility, note, photo/video
 │       │   ├── checkin_detail_screen.dart # photo/video, toast, save, paginated comments
@@ -94,7 +94,7 @@ mobile/
 
 ## 4. Member surface
 
-- **Feed and posts:** friends feed with toast/untoast, save/unsave, share, and comments. Check-in detail plays photos and MP4/WebM/QuickTime clips natively with authenticated headers, toggles toasts and saves, and shows a paginated flat comment thread with oldest-first pages, "Show earlier comments", `@mention` links, and a Reply action that prefills the composer. Own comments can be deleted.
+- **Feed and posts:** Friends / Following segmented tabs (the Following tab calls `GET /api/v1/feed?tab=following`), with toast/untoast, save/unsave, share, a comment shortcut, and brand plus readable-date metadata on each row. The notifications bell in the feed app bar shows the live unread count. Check-in detail plays photos and MP4/WebM/QuickTime clips natively with authenticated headers, toggles toasts and saves, and shows a paginated flat comment thread with oldest-first pages, "Show earlier comments", `@mention` links, and a Reply action that prefills the composer. Own comments can be deleted.
 - **Check-ins:** quarter-star rating (0–20) with a Not rated option, serving (`can`, `bottle`, `glass`, `fountain`), optional venue search, visibility (`private`, `friends`, `public`, default private; accepted friends can read `private` and `friends` rows, everyone else sees `public`), a 1,000-character note, one photo from camera/gallery, or a short video from the camera. Video check-ins are online-only. Photos that fail on the network are queued offline with the same idempotency key.
 - **Drink detail and catalog:** per-100 ml nutrition, sweetener/carbonation/acid, flavour intensity chips, aliases, lifecycle status, rater count with the three-rater threshold, a community gallery with attribution and moderator controls, compare, and log.
 - **Nearby:** opened from Discover. The screen requests a one-shot coarse or fine location from a tap, offers 0.5, 1, 2, 5, 10 and 25 km radius chips, and lists visible pours nearest first with bucketed distance labels and "More nearby pours" pagination. Copy explains that the location is used for the search only; there is no background tracking. Empty, permission-denied and services-off states offer the relevant next step.
@@ -105,12 +105,13 @@ mobile/
 - **AI drafting:** start from notes or a scanned barcode, continue a multi-turn conversation, revise, and commit a provisional soda. A 503 renders a clear "not available on this server" state. Check-in notes can also be polished by AI.
 - **Notifications:** friend requests, accepts, toasts, comments, mentions, badges, and system messages, with accept/decline and mark-all-read. When FCM defines are supplied, the device token is registered on sign-in and the list refreshes on foreground push; otherwise the app shows notifications when it loads rather than waking the device. The OS permission is requested only when the push switch in Settings is turned on, and a build without FCM defines labels the switch "not configured" instead of pretending it works.
 - **Insights and taste:** 7/30/90-day sugar and caffeine totals, caffeine clearance, taste twins, and recommendations.
-- **Settings:** profile and bio, theme (applied immediately and persisted), units, email and push preferences, public profile, analytics opt-out, caffeine bedtime, password change, session list/revoke/sign out other sessions, blocked people with unblock, and account counts. An About section links the server's `/privacy` and `/terms` in a WebView, since a store listing alone is not a privacy policy a signed-in user can read. The Data section exports the account as JSON and deletes it after an exact-handle confirmation, listing what is erased (email, handle, name, bio, avatar, password) and that posted check-ins stay as a deleted user; the last-admin refusal is shown as a message. Notification preferences are editable, and native Android push registers automatically when the server build supplies FCM defines.
+- **Discover:** capped search with one-tap starter suggestions (Cola, Ginger beer, Root beer, Lemonade), Compare, Nearby, Venues, AI drafting, and quick-save to a drop alert while typing.
+- **You and Settings:** the You tab has a Settings shortcut in its app bar alongside the activity grid, and Settings covers profile and bio, theme (applied immediately and persisted), units, email and push preferences, public profile, analytics opt-out, caffeine bedtime, password change, session list/revoke/sign out other sessions, blocked people with unblock, and account counts. Admins and moderators also get a read-only activity overview of check-ins, sodas and reports as they happen; moderation actions stay web-only. An About section links the server's `/privacy` and `/terms` in a WebView, since a store listing alone is not a privacy policy a signed-in user can read. The Data section exports the account as JSON and deletes it after an exact-handle confirmation, listing what is erased (email, handle, name, bio, avatar, password) and that posted check-ins stay as a deleted user; the last-admin refusal is shown as a message. Notification preferences are editable, and native Android push registers automatically when the server build supplies FCM defines.
 
 ## 5. Offline behaviour
 
 - **Check-in outbox:** network failures store the check-in in `shared_preferences` with an idempotency key. The queue supports drink, rating, note, venue, serving, visibility, and a photo up to 2 MiB. Replay happens on feed load, when connectivity returns, and when the app resumes. A photo over the limit is dropped with a message while the check-in still queues.
-- **Read cache:** the last successful friends feed (40 rows) and the last 30 viewed drinks with galleries are stored locally. When a request fails with a likely network error, the screen shows the cached copy with a "Showing saved… Pull to refresh when you are online" banner. Logging, uploads, and moderation require a connection.
+- **Read cache:** the last successful friends feed and following feed (separately, up to 40 rows each) and the last 30 viewed drinks with galleries are stored locally. When a request fails with a likely network error, the screen shows the cached copy with a "Showing saved… Pull to refresh when you are online" banner. Logging, uploads, and moderation require a connection.
 - **Video:** check-in clips are not queued; the sheet keeps the user informed and asks them to retry online.
 
 ## 7. Android push (optional)

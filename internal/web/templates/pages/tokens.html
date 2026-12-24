@@ -23,7 +23,7 @@
   <div class="card row">
     <div>
       <strong>{{.Name}}</strong>
-      <div class="muted">{{.Scopes}} · created {{.CreatedAt}}{{if .LastUsedAt}} · last used {{.LastUsedAt}}{{end}}</div>
+      <div class="muted">{{.Scopes}} · created <time datetime="{{.CreatedAt}}">{{dateTime .CreatedAt}}</time>{{if .LastUsedAt}} · last used <time datetime="{{.LastUsedAt}}">{{dateTime .LastUsedAt}}</time>{{end}}</div>
     </div>
   </div>
 {{else}}

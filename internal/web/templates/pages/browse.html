@@ -6,7 +6,10 @@
         <p class="eyebrow">Catalog</p>
         <h1>{{.Title}}</h1>
       </div>
-      <a class="browse-action" href="/compare">Compare sodas</a>
+      <div class="browse-header-actions">
+        <a class="browse-action" href="/drinks/random">Surprise me</a>
+        <a class="browse-action" href="/compare">Compare sodas</a>
+      </div>
     </div>
     {{if eq .Mode "drinks"}}
       <p class="browse-lead">Every soda in the catalog, in one list. Narrow it down here, or start from a brand or style.</p>
@@ -44,8 +47,12 @@
           <span class="hint">Start typing to choose a brand from the catalog.</span>
         </label>
         <label class="browse-field">Flavour
-          <input name="flavour" value="{{.Filters.Flavour}}" autocomplete="off" spellcheck="false">
-          <span class="hint">Flavour slug, for example ginger.</span>
+          <select name="flavour">
+            <option value="">Any flavour</option>
+            {{$selectedFlavour := .Filters.Flavour}}
+            {{range .FlavourOptions}}<option value="{{.Slug}}"{{if eq .Slug $selectedFlavour}} selected{{end}}>{{.Name}}</option>{{end}}
+          </select>
+          <span class="hint">A tasting note listed on a soda.</span>
         </label>
         <label class="browse-field">Status
           <select name="status">
@@ -83,6 +90,16 @@
         <a class="browse-reset" href="/drinks">Clear filters</a>
       </div>
     </form>
+
+    {{if .ActiveFilters}}
+      <div class="browse-active" role="group" aria-label="Active filters">
+        <span class="muted">Filtering by</span>
+        {{range .ActiveFilters}}
+          <a class="pill browse-active-chip" href="{{.RemoveURL}}" aria-label="Remove filter: {{.Label}}">{{.Label}} <span aria-hidden="true">×</span></a>
+        {{end}}
+        <a class="browse-active-clear" href="/drinks">Clear all</a>
+      </div>
+    {{end}}
 
     <p class="browse-count">{{.TotalLabel}}</p>
 

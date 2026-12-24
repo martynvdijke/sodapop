@@ -28,6 +28,52 @@
 
 .browse-action:hover { border-color: var(--border-strong); background: var(--surface-sunken); }
 
+/* Header actions stay as a compact pair at the right of the title row. */
+.browse-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Removable filter pills above the grid, matching the search panel. */
+.browse-active {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem;
+  margin: 1.25rem 0 .25rem;
+  padding: .5rem .75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-field);
+  background: var(--surface);
+}
+
+.browse-active-chip {
+  text-decoration: none;
+}
+
+.browse-active-chip:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-sunken);
+}
+
+.browse-active-chip span {
+  color: var(--text-muted);
+  font-size: .95em;
+}
+
+.browse-active-clear {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  margin-inline-start: auto;
+  color: var(--accent-ink);
+  font-size: .85rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .browse-header h1,
 .brand-header h1,
 .style-header h1,

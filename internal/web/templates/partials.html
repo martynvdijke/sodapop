@@ -4,7 +4,7 @@
     <span class="avatar" aria-hidden="true">{{initial .Handle}}</span>
     <div>
       <strong>{{.DisplayName}}</strong>
-      <div class="muted">@{{.Handle}} · {{.CreatedAt}}</div>
+      <div class="muted">@{{.Handle}} · <time datetime="{{.CreatedAt}}">{{date .CreatedAt}}</time></div>
     </div>
     <span class="rating-pill">{{if .Rating}}{{stars .Rating}}{{else}}Not rated{{end}}</span>
   </div>
@@ -88,7 +88,7 @@
     <a class="avatar" href="/u/{{.Handle}}" aria-label="View {{.DisplayName}}'s profile">{{initial .Handle}}</a>
     <div>
       <strong><a href="/u/{{.Handle}}">{{.DisplayName}}</a></strong>
-      <div class="muted">@{{.Handle}} · {{.CreatedAt}}</div>
+      <div class="muted">@{{.Handle}} · <time datetime="{{.CreatedAt}}">{{date .CreatedAt}}</time></div>
     </div>
     <span class="rating-pill">{{if .Rating}}{{stars .Rating}}{{else}}Not rated{{end}}</span>
   </div>

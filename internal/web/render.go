@@ -71,6 +71,10 @@ func metricFuncs() template.FuncMap {
 		"isLast":       func(i, n int) bool { return i == n-1 },
 		"isUnder":      isUnder,
 		"coord":        coordValue,
+		"date":         FormatDate,
+		"dateTime":     FormatDateTime,
+		"monthYear":    FormatMonthYear,
+		"lifecycle":    LifecycleLabel,
 	}
 }
 

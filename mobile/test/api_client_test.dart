@@ -1940,6 +1940,25 @@ void main() {
     });
   });
 
+  group('feed tabs', () {
+    test('feedFollowing sends tab=following to the same endpoint', () async {
+      final h = _Harness(body: '{"data":[]}', status: 200);
+      final rows = await h.api.feedFollowing();
+      expect(rows, isEmpty);
+      final request = h.adapter.requests.single;
+      expect(request.method, 'GET');
+      expect(request.path, 'api/v1/feed');
+      expect(request.queryParameters, {'limit': 30, 'tab': 'following'});
+    });
+
+    test('feed omits tab so the server uses the friends scope', () async {
+      final h = _Harness(body: '{"data":[]}', status: 200);
+      await h.api.feed();
+      final request = h.adapter.requests.single;
+      expect(request.queryParameters, {'limit': 30});
+    });
+  });
+
   group('error mapping', () {
     test('wraps existing endpoints in ApiException', () async {
       final h = _Harness(body: '{"error":{"message":"boom"}}', status: 500);

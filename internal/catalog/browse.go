@@ -280,6 +280,53 @@ func (s *Service) GetBrand(ctx context.Context, slug string) (*BrandPage, error)
 	return &b, nil
 }
 
+// FlavourSummary is one flavour option for the browse filter select.
+type FlavourSummary struct {
+	Name string
+	Slug string
+}
+
+// ListFlavours returns every flavour in the catalog, sorted by display name,
+// so the browse filter can offer a picker instead of a raw slug field.
+func (s *Service) ListFlavours(ctx context.Context) ([]FlavourSummary, error) {
+	rows, err := s.SQL.QueryContext(ctx, `
+		SELECT name, slug FROM flavours
+		ORDER BY name COLLATE NOCASE ASC, id ASC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := []FlavourSummary{}
+	for rows.Next() {
+		var f FlavourSummary
+		if err := rows.Scan(&f.Name, &f.Slug); err != nil {
+			return nil, err
+		}
+		out = append(out, f)
+	}
+	return out, rows.Err()
+}
+
+// RandomDrinkSlug picks one currently produced soda for the "Surprise me"
+// route. Discontinued rows are excluded so a random tap never lands on a soda
+// nobody can buy; an empty catalog returns ErrNotFound.
+func (s *Service) RandomDrinkSlug(ctx context.Context) (string, error) {
+	var slug string
+	err := s.SQL.QueryRowContext(ctx, `
+		SELECT slug FROM drinks
+		WHERE status IN ('active','limited','seasonal')
+		ORDER BY RANDOM()
+		LIMIT 1`).Scan(&slug)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return "", ErrNotFound
+		}
+		return "", err
+	}
+	return slug, nil
+}
+
 // ListStyles returns top-level style families with their children and drink
 // counts (a family counts its children's drinks too).
 func (s *Service) ListStyles(ctx context.Context) ([]StyleSummary, error) {

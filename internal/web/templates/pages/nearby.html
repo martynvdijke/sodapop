@@ -137,7 +137,7 @@
     {{if .Note}}<p class="nearby-note">{{.Note}}</p>{{end}}
     <div class="nearby-foot">
       <span class="rating-pill">{{if .Rating}}{{stars .Rating}}{{else}}Not rated{{end}}</span>
-      <time class="nearby-time" datetime="{{.CreatedAt}}" data-nearby-time>{{if ge (len .CreatedAt) 10}}{{slice .CreatedAt 0 10}}{{else}}{{.CreatedAt}}{{end}}</time>
+      <time class="nearby-time" datetime="{{.CreatedAt}}" data-nearby-time>{{date .CreatedAt}}</time>
       <span class="nearby-counts">
         <a href="/checkins/{{.ID}}#comments">{{.Toasts}} toast{{if ne .Toasts 1}}s{{end}}</a>
         <a href="/checkins/{{.ID}}#comments">{{.Comments}} comment{{if ne .Comments 1}}s{{end}}</a>

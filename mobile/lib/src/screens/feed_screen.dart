@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/api_client.dart';
+import '../api/notification_stream.dart';
 import '../api/models.dart';
 import '../auth/auth_controller.dart';
 import '../offline/checkin_outbox.dart';
@@ -24,16 +25,21 @@ class FeedScreen extends ConsumerStatefulWidget {
 }
 
 class _FeedScreenState extends ConsumerState<FeedScreen> {
-  /// Cache bucket for the home feed: your check-ins plus friends' and the
-  /// people you follow. The key stays `friends` so existing offline snapshots
-  /// keep working.
-  static const _scope = 'friends';
+  /// Cache buckets for the two feed tabs. `friends` keeps its old key so
+  /// existing offline snapshots keep working; `following` is stored beside it.
+  static const _friendsScope = 'friends';
+  static const _followingScope = 'following';
 
+  String _tab = 'friends';
   List<FeedItem> _items = const [];
   bool _loading = true;
   bool _offline = false;
   String? _error;
   String? _notice;
+  int _requestId = 0;
+
+  String _scopeFor(String tab) =>
+      tab == 'following' ? _followingScope : _friendsScope;
 
   /// Check-ins with a save request in flight, so one row cannot fire twice.
   final Set<String> _saving = <String>{};
@@ -45,6 +51,9 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
   }
 
   Future<void> _load({bool quiet = false}) async {
+    final tab = _tab;
+    final scope = _scopeFor(tab);
+    final requestId = ++_requestId;
     if (!quiet) {
       setState(() {
         _loading = true;
@@ -52,10 +61,13 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
       });
     }
     try {
-      final sent = await CheckinOutbox().flush(ref.read(apiProvider));
-      final items = await ref.read(apiProvider).feed();
-      if (!mounted) return;
-      unawaited(ReadCache().saveFeed(_scope, items));
+      final api = ref.read(apiProvider);
+      final sent = await CheckinOutbox().flush(api);
+      final items = tab == 'following'
+          ? await api.feedFollowing()
+          : await api.feed();
+      if (!mounted || requestId != _requestId) return;
+      unawaited(ReadCache().saveFeed(scope, items));
       setState(() {
         _items = items;
         _loading = false;
@@ -66,11 +78,11 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
         }
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || requestId != _requestId) return;
       final message = ApiClient.describe(error).message;
       if (isOfflineError(error)) {
-        final cached = await ReadCache().loadFeed(_scope);
-        if (!mounted) return;
+        final cached = await ReadCache().loadFeed(scope);
+        if (!mounted || requestId != _requestId) return;
         if (cached != null && cached.isNotEmpty) {
           setState(() {
             _items = cached;
@@ -92,6 +104,20 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
         _error = message;
       });
     }
+  }
+
+  /// Switching tabs clears the rows first so the previous feed never flashes
+  /// under the new label while its first page loads.
+  Future<void> _selectTab(String tab) async {
+    if (tab == _tab) return;
+    setState(() {
+      _tab = tab;
+      _items = const [];
+      _offline = false;
+      _notice = null;
+      _error = null;
+    });
+    await _load();
   }
 
   Future<void> _openDetail(FeedItem item) async {
@@ -174,10 +200,24 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
             tooltip: 'Add friend',
             icon: const Icon(Icons.person_add_alt_1_rounded),
           ),
-          IconButton(
-            onPressed: () => NotificationsScreen.open(context),
-            tooltip: 'Notifications',
-            icon: const Icon(Icons.notifications_none_rounded),
+          ListenableBuilder(
+            listenable: NotificationCenter.instance,
+            builder: (context, _) {
+              final unread = NotificationCenter.instance.unread;
+              return IconButton(
+                onPressed: () => NotificationsScreen.open(context),
+                tooltip: unread > 0
+                    ? 'Notifications, $unread unread'
+                    : 'Notifications',
+                icon: Badge.count(
+                  count: unread,
+                  isLabelVisible: unread > 0,
+                  backgroundColor: Theme.of(context).colorScheme.inverseSurface,
+                  textColor: Theme.of(context).colorScheme.onInverseSurface,
+                  child: const Icon(Icons.notifications_none_rounded),
+                ),
+              );
+            },
           ),
           IconButton(
             onPressed: _load,
@@ -186,10 +226,28 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
           ),
         ],
       ),
-      body: RefreshIndicator(
-        color: Soda.lime,
-        onRefresh: _load,
-        child: _body(context),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            child: SodaSegmented<String>(
+              key: const Key('feed-tabs'),
+              options: const [
+                ('friends', 'Friends'),
+                ('following', 'Following'),
+              ],
+              selected: _tab,
+              onChanged: _selectTab,
+            ),
+          ),
+          Expanded(
+            child: RefreshIndicator(
+              color: Soda.lime,
+              onRefresh: _load,
+              child: _body(context),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -274,22 +332,25 @@ class _OfflineBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: theme.colorScheme.secondaryContainer.withValues(alpha: 0.7),
+        color: theme.colorScheme.primary.withValues(alpha: 0.18),
         borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: theme.colorScheme.primary.withValues(alpha: 0.45),
+        ),
       ),
       child: Row(
         children: [
           Icon(
             Icons.cloud_off_rounded,
             size: 18,
-            color: theme.colorScheme.onSecondaryContainer,
+            color: theme.colorScheme.onSurfaceVariant,
           ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               message,
               style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSecondaryContainer,
+                color: theme.colorScheme.onSurface,
               ),
             ),
           ),
@@ -407,6 +468,20 @@ class _FeedCard extends ConsumerWidget {
                   fontWeight: FontWeight.w700,
                 ),
               ),
+              if (item.brand.trim().isNotEmpty ||
+                  item.createdAt.trim().isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  [
+                    if (item.brand.trim().isNotEmpty) item.brand.trim(),
+                    if (item.createdAt.trim().isNotEmpty)
+                      sodaDate(item.createdAt),
+                  ].join(' · '),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
               if (item.venueName.isNotEmpty || item.atHome)
                 Text(
                   sodaPlaceLabel(
@@ -471,20 +546,33 @@ class _FeedCard extends ConsumerWidget {
                 _FeedPhoto(item: item, api: api),
               ],
               const SizedBox(height: 10),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed: item.toasted ? null : onToast,
-                  icon: Icon(
-                    item.toasted
-                        ? Icons.celebration
-                        : Icons.celebration_outlined,
-                    size: 18,
+              Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 4,
+                children: [
+                  TextButton.icon(
+                    key: Key('feed-comments-${item.id}'),
+                    onPressed: onOpen,
+                    icon: const Icon(Icons.mode_comment_outlined, size: 18),
+                    label: Text(
+                      item.comments == 0
+                          ? 'Comment'
+                          : '${item.comments} ${item.comments == 1 ? 'comment' : 'comments'}',
+                    ),
                   ),
-                  label: Text(
-                    '${item.toasts} toast${item.toasts == 1 ? '' : 's'}',
+                  TextButton.icon(
+                    onPressed: item.toasted ? null : onToast,
+                    icon: Icon(
+                      item.toasted
+                          ? Icons.celebration
+                          : Icons.celebration_outlined,
+                      size: 18,
+                    ),
+                    label: Text(
+                      '${item.toasts} toast${item.toasts == 1 ? '' : 's'}',
+                    ),
                   ),
-                ),
+                ],
               ),
             ],
           ),

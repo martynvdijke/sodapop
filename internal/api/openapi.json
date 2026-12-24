@@ -5638,8 +5638,8 @@
     },
     "/api/v1/feed": {
       "get": {
-        "summary": "Friend-scoped feed",
-        "description": "Returns check-ins from you and accepted friends only. There is no global or public feed.",
+        "summary": "Viewer-scoped feed",
+        "description": "Returns check-ins from you, accepted friends and people you follow. Pass tab=following to include only your own pours and people you follow. There is no global or public feed endpoint.",
         "parameters": [
           {
             "name": "limit",
@@ -5655,6 +5655,19 @@
             "in": "query",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "tab",
+            "in": "query",
+            "description": "friends (default) includes accepted friends; following limits the feed to your own pours and people you follow.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "friends",
+                "following"
+              ],
+              "default": "friends"
             }
           }
         ],

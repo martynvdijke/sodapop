@@ -3,7 +3,7 @@
 <section class="narrow checkin-page">
   <p class="eyebrow">Edit check-in</p>
   <h1>{{$c.DrinkName}}</h1>
-  <p class="muted">{{$c.Brand}}{{if $c.Style}} · {{$c.Style}}{{end}} · {{$c.CreatedAt}}</p>
+  <p class="muted">{{$c.Brand}}{{if $c.Style}} · {{$c.Style}}{{end}} · <time datetime="{{$c.CreatedAt}}">{{dateTime $c.CreatedAt}}</time></p>
   <p class="hint">Editing is only possible for 24 hours after a check-in is logged. The photo is unchanged.</p>
 
   {{if .Error}}<p class="banner error" role="alert">{{.Error}}</p>{{end}}

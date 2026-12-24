@@ -46,6 +46,30 @@ Widget _app(ApiClient api) => ProviderScope(
 );
 
 void main() {
+  testWidgets('empty discover offers one-tap search suggestions', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(_app(_FakeDiscoverApi()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Try a search'), findsOneWidget);
+    final cola = find.byKey(const Key('discover-suggestion-cola'));
+    expect(cola, findsOneWidget);
+    expect(
+      find.byKey(const Key('discover-suggestion-ginger-beer')),
+      findsOneWidget,
+    );
+
+    await tester.tap(cola);
+    await tester.pumpAndSettle();
+
+    expect(find.text('No sodas matched.'), findsOneWidget);
+  });
+
   testWidgets('quick-save stays hidden until the search box has words', (
     tester,
   ) async {

@@ -44,6 +44,7 @@ func (s *Server) browseDrinksPage(w http.ResponseWriter, r *http.Request) {
 	// datalist options, never the catalog page.
 	brands, _ := s.Catalog.ListBrands(r.Context())
 	styles, _ := s.Catalog.ListStyles(r.Context())
+	flavours, _ := s.Catalog.ListFlavours(r.Context())
 	firstURL, prevURL, nextURL := "", "", ""
 	if page > 1 {
 		firstURL = browsePageURL(f, 1)
@@ -65,16 +66,18 @@ func (s *Server) browseDrinksPage(w http.ResponseWriter, r *http.Request) {
 			"CaffeineFree": f.CaffeineFree,
 			"SugarFree":    f.SugarFree,
 		},
-		"BrandOptions": brandFilterOptions(brands),
-		"StyleOptions": styleFilterOptions(styles),
-		"Drinks":       res.Drinks,
-		"HasNext":      res.HasNext,
-		"NextPage":     page + 1,
-		"FirstURL":     firstURL,
-		"PrevURL":      prevURL,
-		"NextURL":      nextURL,
-		"Count":        len(res.Drinks),
-		"TotalLabel":   total,
+		"BrandOptions":   brandFilterOptions(brands),
+		"StyleOptions":   styleFilterOptions(styles),
+		"FlavourOptions": flavourFilterOptions(flavours),
+		"ActiveFilters":  browseActiveFilters(f, brands, styles, flavours),
+		"Drinks":         res.Drinks,
+		"HasNext":        res.HasNext,
+		"NextPage":       page + 1,
+		"FirstURL":       firstURL,
+		"PrevURL":        prevURL,
+		"NextURL":        nextURL,
+		"Count":          len(res.Drinks),
+		"TotalLabel":     total,
 	})
 }
 
@@ -103,11 +106,88 @@ func styleFilterOptions(styles []catalog.StyleSummary) []catalogFilterOption {
 	return out
 }
 
+func flavourFilterOptions(flavours []catalog.FlavourSummary) []catalogFilterOption {
+	out := make([]catalogFilterOption, 0, len(flavours))
+	for _, f := range flavours {
+		out = append(out, catalogFilterOption{Slug: f.Slug, Name: f.Name})
+	}
+	return out
+}
+
+// browseActiveFilter is one removable pill above the result grid.
+type browseActiveFilter struct {
+	Label     string
+	RemoveURL string
+}
+
+// browseActiveFilters turns the applied query parameters into readable pills
+// whose links drop exactly one condition and return to page one. The labels use
+// catalog names where the slug resolves, falling back to a title-cased slug.
+func browseActiveFilters(f catalog.BrowseFilter, brands []catalog.BrandSummary, styles []catalog.StyleSummary, flavours []catalog.FlavourSummary) []browseActiveFilter {
+	brandNames := map[string]string{}
+	for _, b := range brands {
+		brandNames[b.Slug] = b.Name
+	}
+	styleNames := map[string]string{}
+	for _, st := range styles {
+		styleNames[st.Slug] = st.Name
+		for _, child := range st.Children {
+			styleNames[child.Slug] = child.Name
+		}
+	}
+	flavourNames := map[string]string{}
+	for _, fl := range flavours {
+		flavourNames[fl.Slug] = fl.Name
+	}
+	nameOr := func(names map[string]string, slug string) string {
+		if name, ok := names[slug]; ok && name != "" {
+			return name
+		}
+		return titleCase(strings.ReplaceAll(slug, "-", " "))
+	}
+
+	out := []browseActiveFilter{}
+	add := func(label string, clear func(*catalog.BrowseFilter)) {
+		next := f
+		clear(&next)
+		next.Page = 1
+		out = append(out, browseActiveFilter{Label: label, RemoveURL: browsePageURL(next, 1)})
+	}
+	if f.Style != "" {
+		add("Style · "+nameOr(styleNames, f.Style), func(next *catalog.BrowseFilter) { next.Style = "" })
+	}
+	if f.Brand != "" {
+		add("Brand · "+nameOr(brandNames, f.Brand), func(next *catalog.BrowseFilter) { next.Brand = "" })
+	}
+	if f.Flavour != "" {
+		add("Flavour · "+nameOr(flavourNames, f.Flavour), func(next *catalog.BrowseFilter) { next.Flavour = "" })
+	}
+	if f.Status != "" {
+		add("Status · "+LifecycleLabel(f.Status), func(next *catalog.BrowseFilter) { next.Status = "" })
+	}
+	if f.CaffeineFree {
+		add("Caffeine free", func(next *catalog.BrowseFilter) { next.CaffeineFree = false })
+	}
+	if f.SugarFree {
+		add("Sugar free", func(next *catalog.BrowseFilter) { next.SugarFree = false })
+	}
+	if f.Sort == "rated" || f.Sort == "newest" {
+		label := "Newest"
+		if f.Sort == "rated" {
+			label = "Top rated"
+		}
+		add("Sort · "+label, func(next *catalog.BrowseFilter) { next.Sort = "" })
+	}
+	return out
+}
+
 // browsePageURL rebuilds /drinks for another page while carrying the active
 // filters, so paging never silently drops a narrowing.
 func browsePageURL(f catalog.BrowseFilter, page int) string {
 	v := url.Values{}
-	v.Set("page", strconv.Itoa(page))
+	if page > 1 {
+		v.Set("page", strconv.Itoa(page))
+	}
 	if s := strings.TrimSpace(f.Style); s != "" {
 		v.Set("style", s)
 	}
@@ -129,7 +209,10 @@ func browsePageURL(f catalog.BrowseFilter, page int) string {
 	if f.SugarFree {
 		v.Set("sugar_free", "1")
 	}
-	return "/drinks?" + v.Encode()
+	if encoded := v.Encode(); encoded != "" {
+		return "/drinks?" + encoded
+	}
+	return "/drinks"
 }
 
 // browseBrandsPage lists every brand with its drink count.
@@ -208,6 +291,21 @@ func (s *Server) stylePage(w http.ResponseWriter, r *http.Request) {
 		"Drinks":      st.Drinks,
 		"Count":       st.Count,
 	})
+}
+
+// randomDrink sends the member to one currently produced soda. It is a small
+// discovery affordance on the catalog, never an API collection endpoint.
+func (s *Server) randomDrink(w http.ResponseWriter, r *http.Request) {
+	slug, err := s.Catalog.RandomDrinkSlug(r.Context())
+	if err != nil {
+		if errors.Is(err, catalog.ErrNotFound) {
+			http.Redirect(w, r, "/drinks", http.StatusFound)
+			return
+		}
+		s.fail(w, r, err)
+		return
+	}
+	http.Redirect(w, r, "/drinks/"+url.PathEscape(slug), http.StatusFound)
 }
 
 // dropsPage shows limited, seasonal and discontinued sodas.

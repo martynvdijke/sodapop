@@ -148,6 +148,7 @@ void main() {
 
     expect(find.text('Ada Lovelace'), findsOneWidget);
     expect(find.text('@ada'), findsOneWidget);
+    expect(find.byKey(const Key('profile-settings')), findsOneWidget);
     expect(find.text('12'), findsOneWidget);
     expect(find.text('5'), findsOneWidget);
     expect(find.text('3.5'), findsOneWidget);

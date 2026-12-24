@@ -95,7 +95,19 @@ func (s *Server) myActivity(w http.ResponseWriter, r *http.Request, tok *auth.AP
 }
 
 func (s *Server) feed(w http.ResponseWriter, r *http.Request, tok *auth.APIToken) error {
-	items, err := s.Social.Feed(r.Context(), tok.User.ID, queryInt(r, "limit", 20, 50), r.URL.Query().Get("before"))
+	tab := strings.TrimSpace(r.URL.Query().Get("tab"))
+	if tab != "" && tab != "friends" && tab != "following" {
+		return bad("tab must be friends or following")
+	}
+	var (
+		items []social.FeedItem
+		err   error
+	)
+	if tab == "following" {
+		items, err = s.Social.FeedFollowing(r.Context(), tok.User.ID, queryInt(r, "limit", 20, 50), r.URL.Query().Get("before"))
+	} else {
+		items, err = s.Social.Feed(r.Context(), tok.User.ID, queryInt(r, "limit", 20, 50), r.URL.Query().Get("before"))
+	}
 	if err != nil {
 		return err
 	}

@@ -16,7 +16,7 @@
           <div class="blocked-identity">
             <p class="blocked-name">{{if .DisplayName}}{{.DisplayName}}{{else}}@{{.Handle}}{{end}}</p>
             <p class="blocked-handle"><a href="/u/{{.Handle}}">@{{.Handle}}</a></p>
-            <p class="blocked-date">Blocked {{.CreatedAt}}</p>
+            <p class="blocked-date">Blocked <time datetime="{{.CreatedAt}}">{{date .CreatedAt}}</time></p>
           </div>
           <form method="post" action="/u/{{.Handle}}/unblock">
             <input type="hidden" name="csrf_token" value="{{$.CSRF}}">

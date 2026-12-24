@@ -13,7 +13,7 @@
         {{if .Profile.PublicProfile}}<span class="profile-pill">Public profile</span>{{end}}
       </p>
       {{with .Profile.JoinedAt}}
-        <p class="profile-joined">Joined {{if ge (len .) 10}}{{slice . 0 10}}{{else}}{{.}}{{end}}</p>
+        <p class="profile-joined">Joined <time datetime="{{.}}">{{monthYear .}}</time></p>
       {{end}}
       <p class="profile-counts">
         <span><a href="/u/{{.Profile.Handle}}/followers"><strong>{{.FollowerCount}}</strong> {{if eq .FollowerCount 1}}follower{{else}}followers{{end}}</a></span>

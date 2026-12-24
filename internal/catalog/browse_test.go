@@ -491,3 +491,39 @@ func TestDetailReturnsAliases(t *testing.T) {
 		t.Fatalf("aliases = %v, want sorted", detail.Aliases)
 	}
 }
+
+func TestListFlavoursSorted(t *testing.T) {
+	svc, database := newBrowseService(t)
+	ctx := context.Background()
+	for _, row := range [][2]string{{"Citrus", "citrus"}, {"Almond", "almond"}, {"Ginger", "ginger"}} {
+		if _, err := database.Client.Flavour.Create().SetName(row[0]).SetSlug(row[1]).Save(ctx); err != nil {
+			t.Fatalf("flavour: %v", err)
+		}
+	}
+	got, err := svc.ListFlavours(ctx)
+	if err != nil {
+		t.Fatalf("ListFlavours: %v", err)
+	}
+	if len(got) != 3 || got[0].Name != "Almond" || got[1].Name != "Citrus" || got[2].Name != "Ginger" {
+		t.Fatalf("unexpected flavours: %+v", got)
+	}
+}
+
+func TestRandomDrinkSlugSkipsDiscontinuedAndHandlesEmpty(t *testing.T) {
+	svc, database := newBrowseService(t)
+	ctx := context.Background()
+	if _, err := svc.RandomDrinkSlug(ctx); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("empty catalog err = %v, want ErrNotFound", err)
+	}
+	mkDrink(t, database.Client, "Retired", "retired", drink.StatusDiscontinued)
+	mkDrink(t, database.Client, "Current", "current", drink.StatusActive)
+	for i := 0; i < 20; i++ {
+		slug, err := svc.RandomDrinkSlug(ctx)
+		if err != nil {
+			t.Fatalf("RandomDrinkSlug: %v", err)
+		}
+		if slug != "current" {
+			t.Fatalf("RandomDrinkSlug returned %q, want current", slug)
+		}
+	}
+}

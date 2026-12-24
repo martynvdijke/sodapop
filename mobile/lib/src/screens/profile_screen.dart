@@ -186,7 +186,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final api = ref.read(apiProvider);
     final favourite = me?.favouriteDrink;
     return Scaffold(
-      appBar: AppBar(title: const Text('You')),
+      appBar: AppBar(
+        title: const Text('You'),
+        actions: [
+          IconButton(
+            key: const Key('profile-settings'),
+            onPressed: () => SettingsScreen.open(context),
+            tooltip: 'Settings',
+            icon: const Icon(Icons.settings_outlined),
+          ),
+        ],
+      ),
       body: RefreshIndicator(
         color: Soda.lime,
         onRefresh: () => _load(showSpinner: false),

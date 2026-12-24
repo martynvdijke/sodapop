@@ -37,8 +37,8 @@
             {{if .Revoked}}<span class="pill">Revoked</span>{{else}}<span class="pill">Active</span>{{end}}
           </div>
           <p class="muted">
-            Created <time datetime="{{.CreatedAt}}">{{if ge (len .CreatedAt) 10}}{{slice .CreatedAt 0 10}}{{else}}{{.CreatedAt}}{{end}}</time>
-            · Last used {{if .LastUsedAt}}<time datetime="{{.LastUsedAt}}">{{if ge (len .LastUsedAt) 10}}{{slice .LastUsedAt 0 10}}{{else}}{{.LastUsedAt}}{{end}}</time>{{else}}Never{{end}}
+            Created <time datetime="{{.CreatedAt}}">{{date .CreatedAt}}</time>
+            · Last used {{if .LastUsedAt}}<time datetime="{{.LastUsedAt}}">{{date .LastUsedAt}}</time>{{else}}Never{{end}}
           </p>
           {{if not .Revoked}}
             <form method="post" action="/integrations/ha-token/{{.ID}}/revoke" class="form-actions">

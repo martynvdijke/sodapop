@@ -63,7 +63,7 @@
       <tbody>
         {{range .Deliveries}}
         <tr>
-          <td>{{.CreatedAt}}</td>
+          <td><time datetime="{{.CreatedAt}}">{{dateTime .CreatedAt}}</time></td>
           <td><span class="pill">{{.Kind}}</span></td>
           <td>{{if .UserHandle}}<a href="/u/{{.UserHandle}}">{{.UserHandle}}</a>{{else}}<span class="muted">unknown</span>{{end}}</td>
           <td><span class="admin-code">{{.Target}}</span></td>

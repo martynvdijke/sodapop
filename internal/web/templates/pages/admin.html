@@ -31,7 +31,7 @@
 {{range .Reports}}
   <article class="card">
     <div class="list-row">
-      <div><strong>{{.Entity}}{{if .EntityRef}} {{.EntityRef}}{{else}} #{{.EntityID}}{{end}}</strong><div class="muted">{{.Reason}} · {{.CreatedAt}} · by {{.Reporter}}</div></div>
+      <div><strong>{{.Entity}}{{if .EntityRef}} {{.EntityRef}}{{else}} #{{.EntityID}}{{end}}</strong><div class="muted">{{.Reason}} · <time datetime="{{.CreatedAt}}">{{dateTime .CreatedAt}}</time> · by {{.Reporter}}</div></div>
       <span class="pill">{{.Status}}</span>
     </div>
     {{if .Context}}<p class="note">{{.Context}}</p>{{end}}
@@ -85,7 +85,7 @@
             <li class="note-log-item">
               <p class="note-log-meta">
                 <strong class="note-log-author">@{{.AuthorHandle}}</strong>
-                <span class="note-log-date">{{.CreatedAt}}</span>
+                <span class="note-log-date"><time datetime="{{.CreatedAt}}">{{dateTime .CreatedAt}}</time></span>
               </p>
               <p class="note-log-body">{{.Body}}</p>
               <form class="note-log-delete" method="post" action="/admin/notes/{{.ID}}/delete">
@@ -142,7 +142,7 @@
     <tr>
       <td><a href="/drinks/{{.Slug}}">{{.Name}}</a></td>
       <td>{{.Brand}}</td>
-      <td>{{.CreatedAt}}</td>
+      <td><time datetime="{{.CreatedAt}}">{{dateTime .CreatedAt}}</time></td>
       <td>
         <form method="post" action="/admin/drinks/{{.ID}}/activate" class="inline">
           <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
@@ -188,7 +188,7 @@
 <table class="admin-table">
   <thead><tr><th>Entity</th><th>Action</th><th>By</th><th>When</th></tr></thead>
   <tbody>
-  {{range .Revisions}}<tr><td>{{.Entity}} #{{.EntityID}}</td><td>{{.Action}}</td><td>{{.User}}</td><td>{{.CreatedAt}}</td></tr>
+  {{range .Revisions}}<tr><td>{{.Entity}} #{{.EntityID}}</td><td>{{.Action}}</td><td>{{.User}}</td><td><time datetime="{{.CreatedAt}}">{{dateTime .CreatedAt}}</time></td></tr>
   {{else}}<tr><td colspan="4" class="muted">No revisions yet.</td></tr>{{end}}
   </tbody>
 </table>

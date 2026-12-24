@@ -216,6 +216,7 @@ func (s *Server) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /reset/{token}", s.resetPage)
 	mux.HandleFunc("POST /reset/{token}", s.resetSubmit)
 	mux.HandleFunc("GET /drinks", s.requireUser(s.browseDrinksPage))
+	mux.HandleFunc("GET /drinks/random", s.requireUser(s.randomDrink))
 	mux.HandleFunc("GET /brands", s.requireUser(s.browseBrandsPage))
 	mux.HandleFunc("GET /brands/{slug}", s.requireUser(s.brandPage))
 	mux.HandleFunc("GET /styles", s.requireUser(s.browseStylesPage))

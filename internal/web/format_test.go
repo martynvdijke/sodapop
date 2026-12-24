@@ -123,3 +123,45 @@ func TestRenderImperialAfterMetricExecutes(t *testing.T) {
 		t.Fatalf("second imperial render = %q, want %q", got, want)
 	}
 }
+
+func TestFormatDateHelpers(t *testing.T) {
+	tests := []struct {
+		raw       string
+		wantDate  string
+		wantDT    string
+		wantMonth string
+	}{
+		{"2026-12-24T08:29:28Z", "24 Dec 2026", "24 Dec 2026, 08:29 UTC", "Dec 2026"},
+		{"2026-12-24T09:30:00+01:00", "24 Dec 2026", "24 Dec 2026, 08:30 UTC", "Dec 2026"},
+		{"2026-01-02", "2 Jan 2026", "2 Jan 2026, 00:00 UTC", "Jan 2026"},
+		{"2026-01-02 03:04:05", "2 Jan 2026", "2 Jan 2026, 03:04 UTC", "Jan 2026"},
+		{"", "", "", ""},
+		{"not a date", "not a date", "not a date", "not a date"},
+	}
+	for _, tt := range tests {
+		if got := FormatDate(tt.raw); got != tt.wantDate {
+			t.Errorf("FormatDate(%q) = %q, want %q", tt.raw, got, tt.wantDate)
+		}
+		if got := FormatDateTime(tt.raw); got != tt.wantDT {
+			t.Errorf("FormatDateTime(%q) = %q, want %q", tt.raw, got, tt.wantDT)
+		}
+		if got := FormatMonthYear(tt.raw); got != tt.wantMonth {
+			t.Errorf("FormatMonthYear(%q) = %q, want %q", tt.raw, got, tt.wantMonth)
+		}
+	}
+}
+
+func TestLifecycleLabel(t *testing.T) {
+	cases := map[string]string{
+		"active":       "Active",
+		"LIMITED":      "Limited",
+		"seasonal":     "Seasonal",
+		"discontinued": "Discontinued",
+		"":             "",
+	}
+	for in, want := range cases {
+		if got := LifecycleLabel(in); got != want {
+			t.Errorf("LifecycleLabel(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

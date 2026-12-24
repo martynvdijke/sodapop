@@ -7,7 +7,7 @@
     {{if $c.Initial}}<span class="avatar" aria-hidden="true">{{$c.Initial}}</span>{{end}}
     <div>
       <strong>{{if $c.UserName}}{{$c.UserName}}{{else}}@{{$c.UserHandle}}{{end}}</strong>
-      <div class="muted">{{if $c.UserHandle}}@{{$c.UserHandle}} · {{end}}{{$c.CreatedAt}}{{if $c.EditedLabel}} · <span class="edited-marker" title="{{$c.EditedAt}}">{{$c.EditedLabel}}</span>{{end}}</div>
+      <div class="muted">{{if $c.UserHandle}}@{{$c.UserHandle}} · {{end}}<time datetime="{{$c.CreatedAt}}">{{dateTime $c.CreatedAt}}</time>{{if $c.EditedLabel}} · <span class="edited-marker" title="{{dateTime $c.EditedAt}}">{{$c.EditedLabel}}</span>{{end}}</div>
     </div>
   </header>
 
@@ -131,7 +131,7 @@
             <div class="comment-body">
               <p class="comment-meta">
                 <strong>{{if .DisplayName}}{{.DisplayName}}{{else}}@{{.Handle}}{{end}}</strong>
-                <span class="comment-date">{{.CreatedAt}}{{if .EditedLabel}} · <span class="edited-marker">{{.EditedLabel}}</span>{{end}}</span>
+                <span class="comment-date"><time datetime="{{.CreatedAt}}">{{dateTime .CreatedAt}}</time>{{if .EditedLabel}} · <span class="edited-marker">{{.EditedLabel}}</span>{{end}}</span>
               </p>
               <div class="comment-text">{{.BodyHTML}}</div>
               {{if or .CanDelete .CanReport .CanEdit $.CanComment}}

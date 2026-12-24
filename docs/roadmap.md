@@ -66,11 +66,11 @@ Phase E is shipped as of v1.4.0, so there is no open phase: durable delivery (`d
 - Wishlist alerts and catalog drop alerts are in-app only by design (no Web Push, FCM or outbox fan-out).
 - The palate comparison has one overall-rating row because check-ins carry no per-taste rating column.
 - Shelf alerts cover saved venues only because `@home` is a hidden venue that cannot carry reports.
-- Mobile admin surfaces, the iOS app and iOS push remain out of scope.
+- Mobile admin surfaces are limited to the read-only overview in the Android app (opened from Settings, backed by `GET /api/v1/admin/overview`); moderation actions, the iOS app and iOS push remain out of scope.
 
 ## Next
 
-- Mobile admin surfaces: administration stays web-only.
+- Mobile moderation: the Android app now carries a read-only admin overview, but moderation actions stay web-only.
 - iOS app and push: Android FCM is shipped with optional credentials; iOS remains out of scope.
 
 
@@ -228,7 +228,7 @@ P1 and P2 can run in parallel once P0 lands. P3 needs P2's catalog and a barcode
 
 **Build**
 - `lists`, `list_items`, auto-created Wishlist, visibility, ordering, add-from-drink-page.
-- `badges`, `user_badges` with the badge catalogue in seed data; idempotent evaluation in the check-in transaction; backfill command.
+- `badges`, `user_badges` with the badge catalogue in seed data; idempotent evaluation in the check-in transaction.
 - Badge grid with earned/locked states and progress per design doc §5.7.
 - Profile page: header, stats, favourite style, recent check-ins, badges, lists, friends.
 - Data export (JSON) and account deletion (soft delete, sessions removed and API/inbound tokens revoked; no purge job and handles stay reserved).
@@ -237,7 +237,6 @@ P1 and P2 can run in parallel once P0 lands. P3 needs P2's catalog and a barcode
 **Exit criteria**
 - First check-in awards "First sip" exactly once, including under concurrent check-ins.
 - Deleting a check-in does not revoke a badge already earned.
-- Backfill on a seeded user reproduces the same badge set as live evaluation.
 - Export contains the user's check-ins, lists, badges, and settings, and no other user's data.
 - Deleted account's handle stays reserved and check-ins display "deleted user"; no purge job exists.
 

@@ -366,17 +366,25 @@ class ApiClient {
     return '${data['token']}';
   }
 
-  Future<List<FeedItem>> feed({int limit = 30}) => _guard(() async {
-    final response = await _dio.get<dynamic>(
-      'api/v1/feed',
-      queryParameters: {'limit': limit},
-      options: _options(),
-    );
-    final rows = _data(response);
-    return (rows as List)
-        .map((e) => FeedItem.fromJson((e as Map).cast<String, dynamic>()))
-        .toList();
-  });
+  Future<List<FeedItem>> feed({int limit = 30}) => _fetchFeed(limit: limit);
+
+  /// Your own pours plus people you follow, without accepted friends who are
+  /// not followed. Mirrors the web home "Following" tab through `tab=following`.
+  Future<List<FeedItem>> feedFollowing({int limit = 30}) =>
+      _fetchFeed(limit: limit, tab: 'following');
+
+  Future<List<FeedItem>> _fetchFeed({required int limit, String? tab}) =>
+      _guard(() async {
+        final response = await _dio.get<dynamic>(
+          'api/v1/feed',
+          queryParameters: {'limit': limit, 'tab': ?tab},
+          options: _options(),
+        );
+        final rows = _data(response);
+        return (rows as List)
+            .map((e) => FeedItem.fromJson((e as Map).cast<String, dynamic>()))
+            .toList();
+      });
 
   /// Newest public pours from people who opted into a public profile. This is
   /// the logged-out preview and never sends a bearer token.

@@ -238,6 +238,52 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
     AiDraftScreen.open(context);
   }
 
+  /// The empty Discover state explains the capped search and offers a few
+  /// one-tap starts, so a new member does not face a blank page.
+  Widget _startPanel(ThemeData theme) {
+    const suggestions = ['Cola', 'Ginger beer', 'Root beer', 'Lemonade'];
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
+      children: [
+        const Text(
+          'Search the shared catalog.\nResults are capped, because Sodapop is not a database to scrape.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Soda.muted),
+        ),
+        const SizedBox(height: 20),
+        Text(
+          'Try a search',
+          textAlign: TextAlign.center,
+          style: theme.textTheme.labelLarge?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final suggestion in suggestions)
+              ActionChip(
+                key: Key(
+                  'discover-suggestion-${suggestion.toLowerCase().replaceAll(' ', '-')}',
+                ),
+                label: Text(suggestion),
+                onPressed: () {
+                  _query.text = suggestion;
+                  _query.selection = TextSelection.collapsed(
+                    offset: suggestion.length,
+                  );
+                  _search();
+                },
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
   /// The manual form is the fallback when search finds nothing or the server
   /// has no AI. The current query becomes the proposed name.
   void _openAdd() {
@@ -306,13 +352,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
           if (_searching) const LinearProgressIndicator(color: Soda.lime),
           Expanded(
             child: !_searched
-                ? const Center(
-                    child: Text(
-                      'Search the shared catalog.\nResults are capped, because Sodapop is not a database to scrape.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Soda.muted),
-                    ),
-                  )
+                ? _startPanel(theme)
                 : _results.isEmpty
                 ? Center(
                     child: Column(

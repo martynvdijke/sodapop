@@ -30,15 +30,23 @@ const _friendItem = FeedItem(
 );
 
 class _FeedApi extends ApiClient {
-  _FeedApi({this.items = const []});
+  _FeedApi({this.items = const [], this.followingItems = const []});
 
   final List<FeedItem> items;
+  final List<FeedItem> followingItems;
   int feedLoads = 0;
+  int followingLoads = 0;
 
   @override
   Future<List<FeedItem>> feed({int limit = 30}) async {
     feedLoads++;
     return items;
+  }
+
+  @override
+  Future<List<FeedItem>> feedFollowing({int limit = 30}) async {
+    followingLoads++;
+    return followingItems;
   }
 
   @override
@@ -178,4 +186,51 @@ void main() {
     expect(find.byType(TextField), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'feed shows brand and readable date, and Following tab loads a different feed',
+    (tester) async {
+      _sizeTo(tester, const Size(420, 1200));
+      const dated = FeedItem(
+        id: 'c-dated',
+        handle: 'ada',
+        displayName: 'Ada Lovelace',
+        drinkName: 'Cherry Cola',
+        drinkSlug: 'cherry-cola',
+        brand: 'Fizz Co',
+        createdAt: '2026-10-26T10:00:00Z',
+        rating: 16,
+      );
+      const followed = FeedItem(
+        id: 'c-followed',
+        handle: 'grace',
+        displayName: 'Grace Hopper',
+        drinkName: 'Lime Soda',
+        drinkSlug: 'lime-soda',
+        brand: 'Lime Works',
+        rating: 12,
+      );
+
+      final api = _FeedApi(
+        items: const [dated],
+        followingItems: const [followed],
+      );
+      await tester.pumpWidget(_app(api, const FeedScreen()));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('feed-tabs')), findsOneWidget);
+      expect(find.textContaining('Fizz Co'), findsOneWidget);
+      expect(find.text('Cherry Cola'), findsOneWidget);
+      expect(find.text('Lime Soda'), findsNothing);
+      expect(api.feedLoads, 1);
+
+      await tester.tap(find.text('Following'));
+      await tester.pumpAndSettle();
+
+      expect(api.followingLoads, 1);
+      expect(find.text('Lime Soda'), findsOneWidget);
+      expect(find.text('Cherry Cola'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

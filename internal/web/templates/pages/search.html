@@ -53,6 +53,29 @@
   {{if .All}}<a href="{{.DrinksOnlyURL}}">Drinks only</a>{{else}}<a href="{{.AllURL}}">Include brands and styles</a>{{end}}
 </p>
 
+{{if not .Query}}
+<section class="search-start" aria-labelledby="search-start-title">
+  <h2 id="search-start-title">Not sure what to look for?</h2>
+  <p class="muted">Search a soda by name, brand, style or flavour — or jump straight into the catalog.</p>
+  <div class="search-suggestions" aria-label="Suggested searches">
+    <span class="muted">Try</span>
+    <a class="chip" href="/search?q=cola">Cola</a>
+    <a class="chip" href="/search?q=ginger+beer">Ginger beer</a>
+    <a class="chip" href="/search?q=root+beer">Root beer</a>
+    <a class="chip" href="/search?q=lemonade">Lemonade</a>
+    <a class="chip" href="/search?q=tonic">Tonic</a>
+  </div>
+  <div class="search-quick-grid">
+    <a class="card search-quick-card" href="/drinks"><strong>Browse drinks</strong><span class="muted">Filter the full catalog by style, brand and flavour.</span></a>
+    <a class="card search-quick-card" href="/brands"><strong>Brands</strong><span class="muted">Explore makers and their sodas.</span></a>
+    <a class="card search-quick-card" href="/styles"><strong>Styles</strong><span class="muted">From cola to ginger beer and beyond.</span></a>
+    <a class="card search-quick-card" href="/drops"><strong>Drops</strong><span class="muted">Limited runs, seasonal pours and retired cans.</span></a>
+    <a class="card search-quick-card" href="/compare"><strong>Compare sodas</strong><span class="muted">Line up nutrition and ratings side by side.</span></a>
+    <a class="card search-quick-card" href="/drinks/random"><strong>Surprise me</strong><span class="muted">Open one soda from the catalog at random.</span></a>
+  </div>
+</section>
+{{end}}
+
 {{if .Error}}<p class="banner error">{{.Error}}</p>{{end}}
 
 {{if .Query}}

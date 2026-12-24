@@ -1,9 +1,9 @@
 {{define "content"}}
 {{$d := .Drink}}
 <article class="drink-detail">
-  <p class="eyebrow">{{$d.BrandName}}{{if $d.StyleName}} · {{$d.StyleName}}{{end}}</p>
+  <p class="eyebrow">{{if $d.BrandSlug}}<a href="/brands/{{$d.BrandSlug}}">{{$d.BrandName}}</a>{{else}}{{$d.BrandName}}{{end}}{{if $d.StyleName}} · {{if $d.StyleSlug}}<a href="/styles/{{$d.StyleSlug}}">{{$d.StyleName}}</a>{{else}}{{$d.StyleName}}{{end}}{{end}}</p>
   <h1>{{$d.Drink.Name}}</h1>
-  <p class="muted">{{volume $d.Drink.VolumeMl}} {{container $d.Drink.Container}} · {{$d.Drink.Status}}</p>
+  <p class="muted">{{volume $d.Drink.VolumeMl}} {{container $d.Drink.Container}} · {{lifecycle $d.Drink.Status}}</p>
 
   <div class="rating-block">
     {{if $d.Rating.Shown}}
@@ -18,7 +18,6 @@
   <div class="actions">
     <a class="btn btn-primary" href="/checkins/new?slug={{$d.Drink.Slug}}">Log this soda</a>
     <a class="btn" href="/compare?drinks={{$d.Drink.Slug}}">Compare</a>
-    <a class="btn" href="/search">Back to search</a>
     <button class="btn" type="button" data-share data-share-url="/drinks/{{$d.Drink.Slug}}" data-share-title="{{$d.Drink.Name}}" data-share-text="{{$d.Drink.Name}}{{if $d.BrandName}} by {{$d.BrandName}}{{end}} on Sodapop">Share</button>
   </div>
 

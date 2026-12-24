@@ -89,7 +89,7 @@
             </a>
             <div class="media-meta">
               <p class="media-kind">{{if eq .Kind "menu"}}Menu{{else}}Photo{{end}}{{with .Label}} · {{.}}{{end}}</p>
-              <p class="media-credit">{{if .UploaderHandle}}by @{{.UploaderHandle}}{{else}}Added by a member{{end}}{{if .CreatedAt}} · {{.CreatedAt}}{{end}}</p>
+              <p class="media-credit">{{if .UploaderHandle}}by @{{.UploaderHandle}}{{else}}Added by a member{{end}}{{if .CreatedAt}} · <time datetime="{{.CreatedAt}}">{{date .CreatedAt}}</time>{{end}}</p>
             </div>
             <div class="media-actions">
               {{if .CanRemove}}

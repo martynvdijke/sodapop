@@ -31,7 +31,7 @@
 <h2>Recent stamps</h2>
 {{range .Passport.Recent}}
   <a class="card list-row" href="/drinks/{{.Slug}}">
-    <div><strong>{{.Name}}</strong><div class="muted">{{.Style}} · {{.CreatedAt}}</div></div>
+    <div><strong>{{.Name}}</strong><div class="muted">{{.Style}} · <time datetime="{{.CreatedAt}}">{{date .CreatedAt}}</time></div></div>
     <span class="rating-pill">{{.Rating}}</span>
   </a>
 {{else}}<div class="empty"><p>Your passport is empty. Scan a can to start.</p></div>{{end}}

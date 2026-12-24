@@ -59,11 +59,15 @@ ThemeData sodaTheme(Brightness brightness) {
       fillColor: dark ? Soda.nightRaised : Soda.paper,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: dark ? const Color(0xFF31402F) : const Color(0xFFD8DCC2)),
+        borderSide: BorderSide(
+          color: dark ? const Color(0xFF31402F) : const Color(0xFFD8DCC2),
+        ),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: dark ? const Color(0xFF31402F) : const Color(0xFFD8DCC2)),
+        borderSide: BorderSide(
+          color: dark ? const Color(0xFF31402F) : const Color(0xFFD8DCC2),
+        ),
       ),
     ),
     cardTheme: CardThemeData(
@@ -72,15 +76,50 @@ ThemeData sodaTheme(Brightness brightness) {
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: dark ? const Color(0xFF31402F) : const Color(0xFFD8DCC2)),
+        side: BorderSide(
+          color: dark ? const Color(0xFF31402F) : const Color(0xFFD8DCC2),
+        ),
       ),
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: dark ? Soda.nightRaised : Soda.paper,
       indicatorColor: scheme.primary.withValues(alpha: 0.35),
       labelTextStyle: WidgetStatePropertyAll(
-        TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: scheme.onSurface),
+        TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: scheme.onSurface,
+        ),
       ),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: dark ? const Color(0xFF26331C) : Soda.forest,
+      contentTextStyle: TextStyle(
+        color: dark ? const Color(0xFFEEF2E0) : Soda.paper,
+        fontWeight: FontWeight.w600,
+      ),
+      actionTextColor: limeFor(brightness),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: dark ? Soda.nightRaised : Soda.paper,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(
+          color: dark ? const Color(0xFF31402F) : const Color(0xFFD8DCC2),
+        ),
+      ),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: scheme.onSurface.withValues(alpha: 0.05),
+      selectedColor: scheme.primary,
+      side: BorderSide(color: scheme.onSurface.withValues(alpha: 0.14)),
+      labelStyle: TextStyle(
+        fontWeight: FontWeight.w600,
+        color: scheme.onSurface,
+      ),
+      shape: const StadiumBorder(),
     ),
   );
 }
