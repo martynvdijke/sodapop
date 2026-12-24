@@ -1,3 +1,10 @@
+# [1.41.0](https://github.com/martynvdijke/sodapop/compare/v1.40.1...v1.41.0) (2026-12-24)
+
+
+### Features
+
+* **mcp:** add read-only MCP server ([#52](https://github.com/martynvdijke/sodapop/issues/52)) ([24f192c](https://github.com/martynvdijke/sodapop/commit/24f192c2ce20c99fb706c16eaebb556e889767bc))
+
 ## [1.40.1](https://github.com/martynvdijke/sodapop/compare/v1.40.0...v1.40.1) (2026-12-24)
 
 # [1.40.0](https://github.com/martynvdijke/sodapop/compare/v1.39.7...v1.40.0) (2026-12-24)
