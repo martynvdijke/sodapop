@@ -61,7 +61,8 @@ type Server struct {
 	// its reconciliation tick.
 	Realtime *realtime.Bus
 
-	routes []string
+	routes    []string
+	castLinks *castLinkStore
 }
 
 // route registers one method+pattern with the mux and records it for the
@@ -86,6 +87,7 @@ type apiFunc func(http.ResponseWriter, *http.Request, *auth.APIToken) error
 // and the public drink page. There is intentionally no route that lists the
 // full catalog, all venues, or any non-public user data.
 func (s *Server) Register(mux *http.ServeMux) {
+	s.castLinks = newCastLinkStore()
 	s.route(mux, "GET /api/openapi.json", s.openapiJSON)
 	s.RegisterGalleryRoutes(mux)
 	s.RegisterAIAPI(mux)
@@ -160,6 +162,8 @@ func (s *Server) Register(mux *http.ServeMux) {
 	s.route(mux, "GET /api/v1/checkins/{id}", s.protect("read", false, s.getCheckin))
 	s.route(mux, "GET /api/v1/media/{id}", s.protect("read", false, s.mediaFull))
 	s.route(mux, "GET /api/v1/media/{id}/thumb", s.protect("read", false, s.mediaThumb))
+	s.route(mux, "POST /api/v1/cast/links", s.protect("read", false, s.createCastLink))
+	s.route(mux, "GET /api/v1/cast/media/{token}", s.castMedia)
 	s.route(mux, "GET /api/v1/stats/me/insights", s.protect("read", false, s.myInsights))
 	s.route(mux, "GET /api/v1/integrations/home-assistant", s.protect("read", false, s.integrationHAStatus))
 

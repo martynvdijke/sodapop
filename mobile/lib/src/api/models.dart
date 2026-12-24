@@ -1590,11 +1590,7 @@ class InsightDrink {
 /// Money spent in one currency inside the insights window. Totals stay per
 /// currency because cents in different units cannot be added together.
 class InsightSpend {
-  const InsightSpend({
-    this.currency = '',
-    this.totalCents = 0,
-    this.count = 0,
-  });
+  const InsightSpend({this.currency = '', this.totalCents = 0, this.count = 0});
 
   /// ISO-4217 code, or blank when a priced check-in carried no currency.
   final String currency;
@@ -3118,4 +3114,23 @@ class FollowPage {
       nextCursor: _nullableString(_map(json['meta'])['next_cursor']),
     );
   }
+}
+
+/// A short-lived stream link issued for Chromecast playback.
+///
+/// The path is relative to the Sodapop server; request it anonymously with the
+/// token embedded in the path. Links expire quickly and are re-checked against
+/// the issuing account's visibility on every fetch.
+class CastLink {
+  const CastLink({this.token = '', this.path = '', this.expiresAt = ''});
+
+  final String token;
+  final String path;
+  final String expiresAt;
+
+  factory CastLink.fromJson(Map<String, dynamic> json) => CastLink(
+    token: _string(json['token']),
+    path: _string(json['path']),
+    expiresAt: _string(json['expires_at']),
+  );
 }

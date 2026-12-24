@@ -3868,6 +3868,10 @@
     {
       "name": "integrations",
       "description": "Personal integration status."
+    },
+    {
+      "name": "cast",
+      "description": "Short-lived stream links for Chromecast playback."
     }
   ],
   "paths": {
@@ -11574,6 +11578,132 @@
         },
         "tags": [
           "users"
+        ]
+      }
+    },
+    "/api/v1/cast/links": {
+      "post": {
+        "summary": "Issue a short-lived Cast stream URL",
+        "description": "Requires `read` scope. Checks the same view rules as the media endpoints for the token owner and returns an opaque token path for the Default Media Receiver. Links live only in this server instance and expire after ten minutes.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "media_id"
+                ],
+                "properties": {
+                  "media_id": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The token, relative path and expiry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "token": {
+                          "type": "string"
+                        },
+                        "path": {
+                          "type": "string"
+                        },
+                        "expires_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "Missing or not visible to you"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "tags": [
+          "cast"
+        ]
+      }
+    },
+    "/api/v1/cast/media/{token}": {
+      "get": {
+        "summary": "Stream media for a Cast link",
+        "description": "Public route authenticated only by the opaque token path. View permission is re-checked for the issuing account on every request, so blocks, unfriends and takedowns revoke access immediately. Supports HTTP Range for seeking and is never cached.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The stored image or video; supports Range",
+            "headers": {
+              "Cache-Control": {
+                "description": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Accept-Ranges": {
+                "description": "bytes",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "Partial content for a Range request"
+          },
+          "404": {
+            "description": "Unknown, expired or no longer visible"
+          }
+        },
+        "tags": [
+          "cast"
         ]
       }
     }
