@@ -10,6 +10,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
@@ -46,6 +47,11 @@ type Service struct {
 	// Settings, when non-nil, supplies runtime values such as SMTP for
 	// password-reset mail. Auth flows fall back to Cfg when it is absent.
 	Settings *settings.Service
+
+	// devicePollMu guards devicePolls, the in-memory last-poll clock used to
+	// return slow_down when a companion polls faster than the protocol interval.
+	devicePollMu sync.Mutex
+	devicePolls  map[string]int64
 }
 
 func New(cfg *config.Config, database *db.DB, runtime ...*settings.Service) *Service {

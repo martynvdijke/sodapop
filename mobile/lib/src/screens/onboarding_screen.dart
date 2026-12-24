@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/api_client.dart';
 import '../auth/auth_controller.dart';
+import '../auth/device_pairing.dart';
 import '../auth/oidc_flow.dart';
 import '../auth/server_defaults.dart';
 import '../theme/soda_theme.dart';
@@ -25,6 +28,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   bool _showToken = false;
   bool _showPassword = false;
   bool _connected = false;
+
+  PairingStart? _pairing;
+  Timer? _pairingTimer;
+  int _pairingGeneration = 0;
+  bool _pairingStarting = false;
+  bool _pairingApproved = false;
+  String? _pairingError;
+  int _pairingNetworkFailures = 0;
+  DateTime? _pairingDeadline;
 
   @override
   void initState() {
@@ -54,11 +66,297 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   @override
   void dispose() {
+    _pairingGeneration++;
+    _pairingTimer?.cancel();
     _server.dispose();
     _token.dispose();
     _login.dispose();
     _password.dispose();
     super.dispose();
+  }
+
+  Future<void> _startPairing() async {
+    final serverUrl = ref.read(authProvider).serverUrl;
+    if (serverUrl.isEmpty) {
+      setState(() => _pairingError = 'Connect to a server first');
+      return;
+    }
+    _pairingTimer?.cancel();
+    final generation = ++_pairingGeneration;
+    setState(() {
+      _pairingStarting = true;
+      _pairing = null;
+      _pairingApproved = false;
+      _pairingError = null;
+      _pairingNetworkFailures = 0;
+      _pairingDeadline = null;
+    });
+    try {
+      final start = await ref
+          .read(devicePairingClientProvider)
+          .start(serverUrl);
+      if (!mounted || generation != _pairingGeneration) return;
+      final seconds = start.interval > 0 ? start.interval : 2;
+      setState(() {
+        _pairingStarting = false;
+        _pairing = start;
+        _pairingDeadline = DateTime.now().add(
+          Duration(seconds: start.expiresIn > 0 ? start.expiresIn : 600),
+        );
+      });
+      _schedulePairingPoll(generation, start, Duration(seconds: seconds));
+    } catch (error) {
+      if (!mounted || generation != _pairingGeneration) return;
+      final message = error is DevicePairingException
+          ? error.message
+          : ApiClient.describe(error).message;
+      setState(() {
+        _pairingStarting = false;
+        _pairingError = message;
+      });
+    }
+  }
+
+  void _schedulePairingPoll(
+    int generation,
+    PairingStart start,
+    Duration delay,
+  ) {
+    _pairingTimer?.cancel();
+    _pairingTimer = Timer(delay, () {
+      unawaited(_pollPairing(generation, start));
+    });
+  }
+
+  Future<void> _pollPairing(int generation, PairingStart start) async {
+    if (!mounted || generation != _pairingGeneration) return;
+    final deadline = _pairingDeadline;
+    if (deadline != null && DateTime.now().isAfter(deadline)) {
+      setState(() {
+        _pairing = null;
+        _pairingStarting = false;
+        _pairingError = 'This code has expired. Start again for a new code.';
+      });
+      return;
+    }
+    final serverUrl = ref.read(authProvider).serverUrl;
+    try {
+      final result = await ref
+          .read(devicePairingClientProvider)
+          .poll(serverUrl, start.deviceCode);
+      if (!mounted || generation != _pairingGeneration) return;
+      switch (result) {
+        case PairingPending():
+          _pairingNetworkFailures = 0;
+          _schedulePairingPoll(
+            generation,
+            start,
+            Duration(seconds: start.interval > 0 ? start.interval : 2),
+          );
+        case PairingSlowDown(:final retryAfterSeconds):
+          _pairingNetworkFailures = 0;
+          _schedulePairingPoll(
+            generation,
+            start,
+            Duration(seconds: retryAfterSeconds > 0 ? retryAfterSeconds : 5),
+          );
+        case PairingApproved(:final token):
+          _pairingTimer?.cancel();
+          setState(() {
+            _pairingApproved = true;
+            _pairingStarting = true;
+            _pairingError = null;
+          });
+          final ok = await ref
+              .read(authProvider.notifier)
+              .signInWithToken(token);
+          if (!mounted || generation != _pairingGeneration) return;
+          setState(() {
+            _pairingStarting = false;
+            if (!ok) {
+              _pairingApproved = false;
+              _pairingError =
+                  ref.read(authProvider).error ??
+                  'Could not sign in with this device.';
+            }
+          });
+        case PairingFailed(:final message):
+          _pairingTimer?.cancel();
+          setState(() {
+            _pairingApproved = false;
+            _pairingStarting = false;
+            _pairingError = message;
+          });
+      }
+    } catch (_) {
+      if (!mounted || generation != _pairingGeneration) return;
+      _pairingNetworkFailures = (_pairingNetworkFailures + 1).clamp(1, 4);
+      final seconds = 1 << _pairingNetworkFailures;
+      _schedulePairingPoll(
+        generation,
+        start,
+        Duration(seconds: seconds > 10 ? 10 : seconds),
+      );
+    }
+  }
+
+  void _cancelPairing() {
+    _pairingGeneration++;
+    _pairingTimer?.cancel();
+    _pairingTimer = null;
+    if (!mounted) return;
+    setState(() {
+      _pairing = null;
+      _pairingStarting = false;
+      _pairingApproved = false;
+      _pairingError = null;
+      _pairingNetworkFailures = 0;
+      _pairingDeadline = null;
+    });
+  }
+
+  Future<void> _openPairingBrowser(PairingStart start) async {
+    final url = start.verificationUriComplete.isNotEmpty
+        ? start.verificationUriComplete
+        : start.verificationUri;
+    final opened = await ref.read(pairingBrowserLauncherProvider)(url);
+    if (!opened && mounted) {
+      setState(() {
+        _pairingError =
+            'Could not open a browser. Open ${start.verificationUri} and enter ${start.userCode}.';
+      });
+    }
+  }
+
+  Future<void> _copyPairingCode(String code) async {
+    await Clipboard.setData(ClipboardData(text: code));
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Code copied')));
+  }
+
+  Widget _pairingCard(ThemeData theme) {
+    final pairing = _pairing;
+    return Card(
+      key: const Key('device-pairing-card'),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.devices_rounded),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _pairingApproved ? 'Device approved' : 'Pair this device',
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (_pairingApproved) ...[
+              Text(
+                'Approved. Signing you in…',
+                style: theme.textTheme.bodyMedium,
+              ),
+            ] else if (pairing == null) ...[
+              if (_pairingStarting)
+                Row(
+                  children: [
+                    const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Starting pairing…',
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                    ),
+                  ],
+                ),
+              if (_pairingError != null)
+                Text(
+                  _pairingError!,
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
+              if (!_pairingStarting && _pairingError != null) ...[
+                const SizedBox(height: 8),
+                TextButton(
+                  key: const Key('pairing-dismiss'),
+                  onPressed: _cancelPairing,
+                  child: const Text('Dismiss'),
+                ),
+              ],
+            ] else ...[
+              Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    pairing.userCode,
+                    key: const Key('pairing-code'),
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      fontFamily: 'monospace',
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 6,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'On a signed-in phone or computer, open ${pairing.verificationUri} and enter this code.',
+                style: theme.textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton.icon(
+                    key: const Key('pairing-open-browser'),
+                    onPressed: () => _openPairingBrowser(pairing),
+                    icon: const Icon(Icons.open_in_new_rounded),
+                    label: const Text('Open browser'),
+                  ),
+                  OutlinedButton.icon(
+                    key: const Key('pairing-copy-code'),
+                    onPressed: () => _copyPairingCode(pairing.userCode),
+                    icon: const Icon(Icons.copy_rounded),
+                    label: const Text('Copy code'),
+                  ),
+                  TextButton(
+                    key: const Key('pairing-cancel'),
+                    onPressed: _cancelPairing,
+                    child: const Text('Cancel'),
+                  ),
+                ],
+              ),
+              if (_pairingError != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _pairingError!,
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
+              ],
+            ],
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _connect() async {
@@ -274,6 +572,19 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     child: const Text('Sign in'),
                   ),
                 ],
+              ],
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                key: const Key('onboarding-device-pairing'),
+                onPressed: auth.busy || _pairingStarting ? null : _startPairing,
+                icon: const Icon(Icons.pin_rounded),
+                label: const Text('Sign in with code'),
+              ),
+              if (_pairingStarting ||
+                  _pairing != null ||
+                  _pairingError != null) ...[
+                const SizedBox(height: 12),
+                _pairingCard(theme),
               ],
               const SizedBox(height: 12),
               OutlinedButton(
