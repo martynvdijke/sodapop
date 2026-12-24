@@ -1,3 +1,10 @@
+# [1.40.0](https://github.com/martynvdijke/sodapop/compare/v1.39.7...v1.40.0) (2026-12-24)
+
+
+### Features
+
+* **ui:** polish web and Android discovery and feeds ([c079afd](https://github.com/martynvdijke/sodapop/commit/c079afde92c4e00fc6dbaa0a11abbaae63605012))
+
 ## [1.39.7](https://github.com/martynvdijke/sodapop/compare/v1.39.6...v1.39.7) (2026-12-23)
 
 
