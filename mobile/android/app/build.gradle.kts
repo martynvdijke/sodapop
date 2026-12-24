@@ -5,6 +5,13 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Default Media Receiver app id. Override with CAST_RECEIVER_APP_ID in the
+// environment or as a Gradle property (-PCAST_RECEIVER_APP_ID=...) at build
+// time; no Dart changes required.
+val castReceiverAppId = (project.findProperty("CAST_RECEIVER_APP_ID") as String?)
+    ?: System.getenv("CAST_RECEIVER_APP_ID")
+    ?: "CC1AD845"
+
 // Release signing material comes from mobile/android/key.properties locally or
 // from repository secrets in CI. Both the file and the keystore are gitignored.
 val keystorePropertiesFile = rootProject.file("key.properties")
@@ -19,6 +26,10 @@ android {
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
+    buildFeatures {
+        resValues = true
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -30,6 +41,7 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        resValue("string", "cast_receiver_app_id", castReceiverAppId)
     }
 
     signingConfigs {
@@ -61,6 +73,10 @@ kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
+}
+
+dependencies {
+    implementation("com.google.android.gms:play-services-cast-framework:22.3.1")
 }
 
 flutter {

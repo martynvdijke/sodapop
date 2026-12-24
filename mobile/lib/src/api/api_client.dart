@@ -163,6 +163,17 @@ class ApiClient {
     );
   }
 
+  /// Issues a short-lived Cast stream link for [mediaId]. Requires read scope;
+  /// the server checks the same visibility rules as media downloads.
+  Future<CastLink> createCastLink(String mediaId) => _guard(() async {
+    final response = await _dio.post<dynamic>(
+      'api/v1/cast/links',
+      data: {'media_id': mediaId},
+      options: _options(),
+    );
+    return CastLink.fromJson((_data(response) as Map).cast<String, dynamic>());
+  });
+
   /// Public registration and sign-in capabilities.
   Future<AuthConfig> authConfig() async {
     final response = await _dio.get<dynamic>(

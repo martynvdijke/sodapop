@@ -7,6 +7,8 @@ import 'package:video_player/video_player.dart';
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../auth/auth_controller.dart';
+import '../../core/cast/cast_button.dart';
+import '../../core/cast/cast_models.dart';
 import '../theme/soda_theme.dart';
 import '../utils/checkin_edit.dart';
 import '../utils/url.dart';
@@ -435,6 +437,27 @@ class _CheckinDetailScreenState extends ConsumerState<CheckinDetailScreen> {
     }
   }
 
+  /// Builds the Cast request for this check-in's media. Called only when the
+  /// viewer explicitly taps Cast, so later rebuilds never trigger a reload.
+  Future<CastMediaRequest?> _castRequest(CheckinDetail detail) async {
+    if (detail.photoId.isEmpty) return null;
+    final api = ref.read(apiProvider);
+    if (!api.configured) return null;
+    final link = await api.createCastLink(detail.photoId);
+    final base = (api.server ?? '').replaceFirst(RegExp(r'/+$'), '');
+    final isVideo = detail.photoMime.startsWith('video/');
+    final contentType = detail.photoMime.isNotEmpty
+        ? detail.photoMime
+        : (isVideo ? 'video/mp4' : 'image/jpeg');
+    return CastMediaRequest(
+      url: '$base${link.path}',
+      contentType: contentType,
+      title: detail.drinkName.isEmpty ? 'Check-in' : detail.drinkName,
+      subtitle: detail.handle.isEmpty ? '' : '@${detail.handle}',
+      isVideo: isVideo,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final detail = _detail;
@@ -442,6 +465,11 @@ class _CheckinDetailScreenState extends ConsumerState<CheckinDetailScreen> {
       appBar: AppBar(
         title: const Text('Check-in'),
         actions: [
+          if (detail != null && detail.photoId.isNotEmpty)
+            CastButton(
+              key: const Key('checkin-cast-button'),
+              resolveMedia: (_) => _castRequest(detail),
+            ),
           if (_deletingCheckin)
             const Padding(
               padding: EdgeInsets.all(16),
