@@ -96,6 +96,9 @@ func (s *Server) Register(mux *http.ServeMux) {
 	})
 
 	s.route(mux, "GET /api/v1/public/drinks/{slug}", s.publicDrink)
+	// Read-only MCP server (JSON-RPC 2.0 over Streamable HTTP). Bearer tokens
+	// only; deliberately outside the cookie, OIDC and CSRF-protected routes.
+	s.route(mux, "/api/mcp", s.mcp)
 	s.route(mux, "GET /api/v1/public/feed", s.publicPreviewFeed)
 	s.route(mux, "GET /api/v1/public/people", s.publicPreviewPeople)
 	s.route(mux, "GET /api/v1/public/users/{handle}", s.publicPreviewUser)

@@ -142,6 +142,49 @@ Shipped on top of v1.1. See [docs/product.md](docs/product.md) for the product s
 - **Observability & privacy-first analytics:** OpenTelemetry (`v1.47.0`) traces, metrics (`/metrics`), and correlated JSON logs via OTLP, plus optional self-hosted Umami analytics with an event allowlist and per-user opt-out.
 - **Store-ready legal pages:** `/privacy`, `/terms` and `/account/delete` are public, render only the processors the instance actually runs, and are configured with `LEGAL_CONTROLLER_NAME`, `LEGAL_CONTACT_EMAIL`, `LEGAL_CONTACT_ADDRESS` and `LEGAL_HOSTING_REGION`. Deleting an account anonymises the user, revokes every credential and keeps shared content as a deleted user (see `docs/legal.md` and `docs/play-store.md`).
 
+## MCP server
+
+Sodapop ships a personal, read-only [Model Context Protocol](https://modelcontextprotocol.io/) server over Streamable HTTP at `POST /api/mcp`. It uses JSON-RPC 2.0 with JSON responses, accepts only `Authorization: Bearer <token>` (never cookies, OIDC sessions or CSRF form posts), and supports protocol versions `2024-11-05`, `2025-03-26`, `2025-06-18` and `2025-11-25`. Requests larger than 4 MiB and JSON-RPC batches are rejected.
+
+Two credentials are accepted:
+
+- A personal API token created at `/settings/tokens` with the `read` scope. Every tool is scoped to the token owner and inherits the normal visibility, friendship and block rules.
+- An optional deployment fallback token in `SODAPOP_MCP_TOKEN` (non-empty only, compared in constant time). It acts read-only as the oldest active admin, or the oldest active member when no admin exists, so a hosted deployment can be driven non-interactively.
+
+Available tools:
+
+| Tool | Description |
+|---|---|
+| `get_profile` | Token owner's handle, display name, bio, avatar URL, creation date and pinned favourite drink |
+| `get_stats` | Check-in totals, unique drinks, styles, venues, badges, toasts received and streaks |
+| `list_checkins` | Owner's check-ins with date, visibility, rating, photo and sort filters (limit capped at 50) |
+| `get_checkin` | One check-in by ID, respecting visibility and block rules; invisible rows report not found |
+| `get_feed` | Owner's chronological feed, optionally the following tab (limit capped at 50) |
+| `search_venues` | Venue search by name, city or alias (query at least 2 characters, results capped at 20) |
+
+Email addresses, password hashes, sessions, API tokens and other users' private rows are never exposed. Example OpenCode remote MCP configuration:
+
+```json
+{
+  "mcp": {
+    "servers": {
+      "sodapop": {
+        "type": "remote",
+        "url": "https://sodapop.vandijke.xyz/api/mcp",
+        "headers": {
+          "Authorization": "Bearer {env:SODAPOP_MCP_TOKEN}"
+        },
+        "oauth": false,
+        "disabled": false,
+        "codemode": false
+      }
+    }
+  }
+}
+```
+
+Set `SODAPOP_MCP_TOKEN` in the environment to either a personal `sd_` token with the `read` scope or the deployment's `SODAPOP_MCP_TOKEN` value, and keep it out of version control.
+
 ## TRMNL plugins
 
 Four polling plugins for a [TRMNL](https://usetrmnl.com) e-ink display live in `trmnl/`. They hold no transform code: each one polls a ready-to-render JSON endpoint under `/api/v1/trmnl/`, so the Liquid views render exactly what the server returns.
