@@ -365,26 +365,56 @@ func TestMCPLifecycleAndMalformedRequests(t *testing.T) {
 	if err := json.Unmarshal(env.Result, &list); err != nil {
 		t.Fatalf("tools/list: %v", err)
 	}
-	wantTools := map[string]bool{
+	readTools := map[string]bool{
 		"get_profile": true, "get_stats": true, "list_checkins": true,
 		"get_checkin": true, "get_feed": true, "search_venues": true,
 	}
-	if len(list.Tools) != len(wantTools) {
-		t.Fatalf("tools count = %d, want %d", len(list.Tools), len(wantTools))
+	writeTools := map[string]bool{
+		"create_checkin": true, "update_checkin": true, "delete_checkin": true,
+		"create_comment": true, "create_report": true, "create_list": true,
+		"create_mix": true, "create_venue": true, "create_drink": true,
+		"update_settings": true, "set_avatar": true, "create_saved_search": true,
+		"follow_user": true, "block_user": true, "register_push_device": true,
 	}
+	forbidden := map[string]bool{
+		"delete_account": true, "change_password": true, "create_api_token": true,
+		"delete_api_token": true, "test_push": true, "admin_backup": true,
+	}
+	wantCount := len(mcpToolDefinitions())
+	if len(list.Tools) != wantCount {
+		t.Fatalf("tools count = %d, want %d", len(list.Tools), wantCount)
+	}
+	seenWrite := map[string]bool{}
 	for _, tool := range list.Tools {
 		name, _ := tool["name"].(string)
-		if !wantTools[name] {
-			t.Errorf("unexpected tool %q", name)
+		if readTools[name] {
+			ann, _ := tool["annotations"].(map[string]any)
+			if ann["readOnlyHint"] != true {
+				t.Errorf("%s missing readOnlyHint", name)
+			}
+		} else if writeTools[name] {
+			seenWrite[name] = true
+			ann, _ := tool["annotations"].(map[string]any)
+			if ann["readOnlyHint"] != false {
+				t.Errorf("%s readOnlyHint = %v, want false", name, ann["readOnlyHint"])
+			}
+		}
+		if forbidden[name] {
+			t.Errorf("forbidden tool exposed: %q", name)
 		}
 		schema, _ := tool["inputSchema"].(map[string]any)
 		if schema["type"] != "object" {
 			t.Errorf("%s schema type = %v", name, schema["type"])
 		}
-		ann, _ := tool["annotations"].(map[string]any)
-		if ann["readOnlyHint"] != true {
-			t.Errorf("%s missing readOnlyHint", name)
+	}
+	for name := range writeTools {
+		if !seenWrite[name] {
+			t.Errorf("missing write tool %q", name)
 		}
+	}
+	// Read tools remain callable alongside the new write tools.
+	if _, isErr, text := mcpCallTool(t, h, fx.aliceToken, "get_profile", map[string]any{}); isErr {
+		t.Fatalf("get_profile after write-tool listing: %s", text)
 	}
 
 	// Malformed requests.
