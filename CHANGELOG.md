@@ -1,3 +1,10 @@
+## [1.44.1](https://github.com/martynvdijke/sodapop/compare/v1.44.0...v1.44.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **ci:** do not fail release when OTLP trace export fails ([5eaa610](https://github.com/martynvdijke/sodapop/commit/5eaa6102717cd833d10a521aaf9240ed752a3aa3))
+
 # [1.44.0](https://github.com/martynvdijke/sodapop/compare/v1.43.0...v1.44.0) (2026-12-25)
 
 
