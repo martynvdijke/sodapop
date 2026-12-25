@@ -22,11 +22,13 @@ import (
 	"sodapop/internal/social"
 )
 
-// The MCP endpoint is a small, read-only Model Context Protocol server over
-// Streamable HTTP. Requests are JSON-RPC 2.0 posted to /api/mcp; responses are
-// always plain application/json. It never accepts cookies, OIDC sessions or CSRF
-// form posts: only a personal bearer token (read scope) or the deployment
-// fallback token in SODAPOP_MCP_TOKEN.
+// The MCP endpoint is a Model Context Protocol server over Streamable HTTP.
+// Requests are JSON-RPC 2.0 posted to /api/mcp; responses are always plain
+// application/json. It never accepts cookies, OIDC sessions or CSRF form posts:
+// only a personal bearer token (read and/or write scope) or the deployment
+// fallback token in SODAPOP_MCP_TOKEN. Read tools require the read scope; each
+// write tool enforces the same scope, verified-email, admin and ownership rules
+// as the matching REST route by calling its handler directly.
 const (
 	mcpServerName     = "sodapop"
 	mcpServerVersion  = "1.0.0"
@@ -165,7 +167,7 @@ func (s *Server) mcp(w http.ResponseWriter, r *http.Request) {
 // mcpAuthenticate resolves the bearer token into a single principal. The
 // deployment token is only accepted when non-empty and is compared over
 // SHA-256 digests so the check is constant-time for any input length.
-func (s *Server) mcpAuthenticate(r *http.Request) (*ent.User, int, string) {
+func (s *Server) mcpAuthenticate(r *http.Request) (*auth.APIToken, int, string) {
 	header := r.Header.Get("Authorization")
 	if !strings.HasPrefix(header, "Bearer ") {
 		return nil, http.StatusUnauthorized, "unauthorized"
@@ -186,7 +188,13 @@ func (s *Server) mcpAuthenticate(r *http.Request) (*ent.User, int, string) {
 			}
 			return nil, http.StatusInternalServerError, "internal error"
 		}
-		return u, 0, ""
+		// The deployment token acts as the resolved operator user (oldest
+		// active admin, else oldest active member). Ownership checks still use
+		// that user's ID, and admin-only tools still require an admin role.
+		return &auth.APIToken{
+			User:   u,
+			Scopes: map[string]bool{"read": true, "write": true, "feed": true},
+		}, 0, ""
 	}
 
 	tok, err := s.Auth.AuthenticateToken(r.Context(), r)
@@ -199,10 +207,10 @@ func (s *Server) mcpAuthenticate(r *http.Request) (*ent.User, int, string) {
 		}
 		return nil, http.StatusInternalServerError, "internal error"
 	}
-	if !tok.HasScope("read") {
-		return nil, http.StatusForbidden, "insufficient scope: read required"
+	if !tok.HasScope("read") && !tok.HasScope("write") {
+		return nil, http.StatusForbidden, "insufficient scope: read or write required"
 	}
-	return tok.User, 0, ""
+	return tok, 0, ""
 }
 
 func mcpTokenEqual(a, b string) bool {
@@ -251,7 +259,7 @@ func mcpNegotiateProtocol(req mcpRPCRequest) string {
 	return mcpLegacyProtocol
 }
 
-func (s *Server) mcpDispatch(ctx context.Context, principal *ent.User, req mcpRPCRequest) (any, *mcpRPCError) {
+func (s *Server) mcpDispatch(ctx context.Context, principal *auth.APIToken, req mcpRPCRequest) (any, *mcpRPCError) {
 	switch req.Method {
 	case "initialize":
 		version := mcpLegacyProtocol
@@ -272,7 +280,7 @@ func (s *Server) mcpDispatch(ctx context.Context, principal *ent.User, req mcpRP
 				"name":    mcpServerName,
 				"version": mcpServerVersion,
 			},
-			"instructions": "Read-only access to the Sodapop account that owns the bearer token: profile, stats, check-ins, feed and venue search. Data is scoped to the token owner and visibility rules; passwords, sessions, API tokens and other users' email addresses are never exposed.",
+			"instructions": "Read and write access to the Sodapop account that owns the bearer token. Read tools need the read scope; write tools need the write scope (and a verified email where the REST route requires it) and enforce the same ownership, admin and validation rules as the REST API. Payloads are scoped to the token owner and visibility rules; passwords, API tokens, other users' email addresses and raw secrets are never exposed.",
 		}, nil
 
 	case "ping":
@@ -292,7 +300,7 @@ func (s *Server) mcpDispatch(ctx context.Context, principal *ent.User, req mcpRP
 		if !mcpToolExists(params.Name) {
 			return nil, &mcpRPCError{Code: -32602, Message: fmt.Sprintf("unknown tool: %s", params.Name)}
 		}
-		result, err := s.mcpCallTool(ctx, principal.ID, params.Name, params.Arguments)
+		result, err := s.mcpCallTool(ctx, principal, params.Name, params.Arguments)
 		if err != nil {
 			return mcpToolErrorResult(err.Error()), nil
 		}
@@ -352,7 +360,7 @@ func mcpReadOnlyTool(name, description string, schema map[string]any) map[string
 }
 
 func mcpToolDefinitions() []map[string]any {
-	return []map[string]any{
+	readTools := []map[string]any{
 		mcpReadOnlyTool("get_profile",
 			"Get the profile of the token owner: handle, display name, bio, avatar URL, creation date and pinned favourite drink. Never includes email addresses, tokens or sessions.",
 			mcpInputSchema(map[string]any{})),
@@ -427,6 +435,7 @@ func mcpToolDefinitions() []map[string]any {
 				},
 			}, "q")),
 	}
+	return append(readTools, mcpWriteToolDefinitions()...)
 }
 
 func mcpToolExists(name string) bool {
@@ -464,7 +473,14 @@ func mcpClampLimit(limit, def, max int) int {
 	return limit
 }
 
-func (s *Server) mcpCallTool(ctx context.Context, userID, name string, rawArgs json.RawMessage) (any, error) {
+func (s *Server) mcpCallTool(ctx context.Context, tok *auth.APIToken, name string, rawArgs json.RawMessage) (any, error) {
+	if _, isWrite := mcpWriteSpecByName(name); isWrite {
+		return s.mcpCallWriteTool(ctx, tok, name, rawArgs)
+	}
+	if !tok.HasScope("read") {
+		return nil, errors.New("insufficient scope: read required")
+	}
+	userID := tok.User.ID
 	switch name {
 	case "get_profile":
 		return s.mcpGetProfile(ctx, userID, rawArgs)

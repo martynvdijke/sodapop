@@ -144,14 +144,14 @@ Shipped on top of v1.1. See [docs/product.md](docs/product.md) for the product s
 
 ## MCP server
 
-Sodapop ships a personal, read-only [Model Context Protocol](https://modelcontextprotocol.io/) server over Streamable HTTP at `POST /api/mcp`. It uses JSON-RPC 2.0 with JSON responses, accepts only `Authorization: Bearer <token>` (never cookies, OIDC sessions or CSRF form posts), and supports protocol versions `2024-11-05`, `2025-03-26`, `2025-06-18` and `2025-11-25`. Requests larger than 4 MiB and JSON-RPC batches are rejected.
+Sodapop ships a personal read/write [Model Context Protocol](https://modelcontextprotocol.io/) server over Streamable HTTP at `POST /api/mcp`. It uses JSON-RPC 2.0 with JSON responses, accepts only `Authorization: Bearer <token>` (never cookies, OIDC sessions or CSRF form posts), and supports protocol versions `2024-11-05`, `2025-03-26`, `2025-06-18` and `2025-11-25`. Requests larger than 4 MiB and JSON-RPC batches are rejected.
 
 Two credentials are accepted:
 
-- A personal API token created at `/settings/tokens` with the `read` scope. Every tool is scoped to the token owner and inherits the normal visibility, friendship and block rules.
-- An optional deployment fallback token in `SODAPOP_MCP_TOKEN` (non-empty only, compared in constant time). It acts read-only as the oldest active admin, or the oldest active member when no admin exists, so a hosted deployment can be driven non-interactively.
+- A personal API token created at `/settings/tokens`. Read tools need the `read` scope; write tools need the `write` scope and, like the REST routes they delegate to, a verified email where applicable. Every tool is scoped to the token owner and inherits the normal visibility, friendship, block, rate-limit, ownership and admin rules.
+- An optional deployment fallback token in `SODAPOP_MCP_TOKEN` (non-empty only, compared in constant time). It acts as the oldest active admin, or the oldest active member when no admin exists. Ownership checks still use that resolved user, and admin-only tools still require an admin role.
 
-Available tools:
+Read tools:
 
 | Tool | Description |
 |---|---|
@@ -162,7 +162,20 @@ Available tools:
 | `get_feed` | Owner's chronological feed, optionally the following tab (limit capped at 50) |
 | `search_venues` | Venue search by name, city or alias (query at least 2 characters, results capped at 20) |
 
-Email addresses, password hashes, sessions, API tokens and other users' private rows are never exposed. Example OpenCode remote MCP configuration:
+Write tools call the existing REST handlers with the authenticated token, so response shapes, validation and side effects match the API:
+
+| Area | Tools |
+|---|---|
+| Check-ins | `create_checkin`, `update_checkin`, `delete_checkin`, `toast_checkin`, `untoast_checkin`, `bookmark_checkin`, `unbookmark_checkin` |
+| Comments & reports | `create_comment`, `update_comment`, `delete_comment`, `create_report` |
+| Social | `request_friend`, `accept_friend`, `remove_friend`, `follow_user`, `unfollow_user`, `block_user`, `unblock_user` |
+| Lists, searches & mixes | `create_list`, `update_list`, `delete_list`, `add_list_item`, `remove_list_item`, `create_saved_search`, `delete_saved_search`, `create_mix` |
+| Venues | `create_venue`, `save_venue`, `unsave_venue`, `upload_venue_media`, `delete_venue_media`, `add_venue_shelf_report`, `delete_venue_shelf_report` |
+| Catalog | `create_drink`, `contribute_barcode`, `upload_drink_image`, `set_drink_image_primary`, `delete_drink_image` |
+| Account | `update_settings`, `set_avatar`, `delete_avatar`, `set_favourite_drink`, `clear_favourite_drink`, `register_push_device`, `unregister_push_device`, `revoke_session`, `revoke_all_sessions`, `update_wishlist_alerts`, `mark_notifications_read` |
+| AI & moderation | `create_ai_draft`, `ai_draft_message`, `ai_draft_revise`, `ai_draft_commit`, `list_ai_endpoints`, `create_ai_endpoint`, `update_ai_endpoint`, `delete_ai_endpoint`, `toggle_ai_endpoint`, `list_report_notes`, `create_report_note`, `delete_admin_note` |
+
+Image upload tools accept base64-encoded bytes (`image_base64`, optional `filename` and `content_type`). Account deletion, password changes, API token management, backups/configuration, push test sends and AI endpoint test calls are deliberately not exposed. Email addresses, password hashes, sessions, API tokens and other users' private rows are never exposed. Example OpenCode remote MCP configuration:
 
 ```json
 {
@@ -183,7 +196,7 @@ Email addresses, password hashes, sessions, API tokens and other users' private 
 }
 ```
 
-Set `SODAPOP_MCP_TOKEN` in the environment to either a personal `sd_` token with the `read` scope or the deployment's `SODAPOP_MCP_TOKEN` value, and keep it out of version control.
+Set `SODAPOP_MCP_TOKEN` in the environment to either a personal `sd_` token (with `read` and/or `write` scope) or the deployment's `SODAPOP_MCP_TOKEN` value, and keep it out of version control.
 
 ## TRMNL plugins
 
