@@ -23,7 +23,9 @@ val keystoreProperties = Properties().apply {
 
 android {
     namespace = "xyz.vandijke.sodapop"
-    compileSdk = flutter.compileSdkVersion
+    // play-services-cast-framework 23 depends on mediarouter 1.9.0-beta01,
+    // which requires compiling against Android 37 or newer.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     buildFeatures {
