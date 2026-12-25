@@ -1,3 +1,10 @@
+# [1.44.0](https://github.com/martynvdijke/sodapop/compare/v1.43.0...v1.44.0) (2026-12-25)
+
+
+### Features
+
+* **mcp:** add write tools with REST scope and ownership parity ([#55](https://github.com/martynvdijke/sodapop/issues/55)) ([e780c6b](https://github.com/martynvdijke/sodapop/commit/e780c6b2a934c93f8d30bcc61213229d919bf76c))
+
 # [1.43.0](https://github.com/martynvdijke/sodapop/compare/v1.42.0...v1.43.0) (2026-12-24)
 
 
