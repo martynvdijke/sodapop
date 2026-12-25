@@ -1,3 +1,11 @@
+## [1.44.3](https://github.com/martynvdijke/sodapop/compare/v1.44.2...v1.44.3) (2026-12-25)
+
+
+### Bug Fixes
+
+* **android:** compile against Android 37 for Cast SDK 23 ([2181bf1](https://github.com/martynvdijke/sodapop/commit/2181bf11bc40d749defff9eb50254cc9622f46dd))
+* **deps:** update dependency com.google.android.gms:play-services-cast-framework to v23 ([03533f3](https://github.com/martynvdijke/sodapop/commit/03533f36c9942449562cfbac1982632ce31b6a0e))
+
 ## [1.44.2](https://github.com/martynvdijke/sodapop/compare/v1.44.1...v1.44.2) (2026-12-25)
 
 ## [1.44.1](https://github.com/martynvdijke/sodapop/compare/v1.44.0...v1.44.1) (2026-12-25)
