@@ -117,7 +117,7 @@ granted. Internal testing does not count towards it.
 ## Uploading
 
 The release workflow builds `app-release.aab` and publishes it to the track in
-`vars.GOOGLE_PLAY_TRACK` (default `internal`) with `vars.GOOGLE_PLAY_RELEASE_STATUS`
+`vars.GOOGLE_PLAY_TRACK` (default `alpha`) with `vars.GOOGLE_PLAY_RELEASE_STATUS`
 (default `completed`), so a normal release needs no manual step. A manual upload
 is only needed for the very first bundle of a brand-new app, which Play requires
 through the Console.
