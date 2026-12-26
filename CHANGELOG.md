@@ -1,3 +1,10 @@
+## [1.44.4](https://github.com/martynvdijke/sodapop/compare/v1.44.3...v1.44.4) (2026-12-26)
+
+
+### Bug Fixes
+
+* **play-store:** publish releases to the closed testing track by default ([300cd5c](https://github.com/martynvdijke/sodapop/commit/300cd5c6815c345c6b733b0425891c7eed1b15d0))
+
 ## [1.44.3](https://github.com/martynvdijke/sodapop/compare/v1.44.2...v1.44.3) (2026-12-25)
 
 
