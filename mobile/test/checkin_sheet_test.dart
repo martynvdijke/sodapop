@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gal/gal.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -253,6 +254,7 @@ Future<void> _openSheet(
   required ApiClient api,
   CheckinImagePicker? pickImage,
   CheckinVideoPicker? pickVideo,
+  CheckinMediaSaver? saveMedia,
   Future<Position> Function()? locationProvider,
   Future<LocationPermission> Function()? permissionChecker,
   Future<LocationPermission> Function()? permissionRequester,
@@ -275,6 +277,7 @@ Future<void> _openSheet(
                     drink: _drink,
                     pickImage: pickImage,
                     pickVideo: pickVideo,
+                    saveMedia: saveMedia,
                     locationProvider: locationProvider,
                     permissionChecker: permissionChecker,
                     permissionRequester: permissionRequester,
@@ -487,12 +490,16 @@ void main() {
     final api = _FakeApi();
     final photo = base64Decode(_onePixelPng);
     ImageSource? sourceUsed;
+    final saved = <String>[];
     await _openSheet(
       tester,
       api: api,
       pickImage: (source) async {
         sourceUsed = source;
         return XFile.fromData(photo, path: 'can.png', mimeType: 'image/png');
+      },
+      saveMedia: (file, {required isVideo}) async {
+        saved.add(file.path);
       },
     );
 
@@ -501,11 +508,223 @@ void main() {
 
     expect(sourceUsed, ImageSource.gallery);
     expect(find.text('Photo attached'), findsOneWidget);
+    // A gallery pick is already on the device and must not be saved again.
+    expect(saved, isEmpty);
 
     await _save(tester);
     expect(api.calls.single.photo, photo);
     expect(api.calls.single.photoFilename, 'can.png');
     expect(api.calls.single.photoMime, 'image/png');
+  });
+
+  testWidgets('a camera photo is saved to the device and still uploaded', (
+    tester,
+  ) async {
+    _useTallScreen(tester);
+    final api = _FakeApi();
+    final photo = base64Decode(_onePixelPng);
+    ImageSource? sourceUsed;
+    final saved = <(String, bool)>[];
+    await _openSheet(
+      tester,
+      api: api,
+      pickImage: (source) async {
+        sourceUsed = source;
+        return XFile.fromData(photo, path: 'camera.png', mimeType: 'image/png');
+      },
+      saveMedia: (file, {required isVideo}) async {
+        saved.add((file.path, isVideo));
+      },
+    );
+
+    await _tapVisible(tester, 'Add a photo');
+    await _tapVisible(tester, 'Take a photo');
+
+    expect(sourceUsed, ImageSource.camera);
+    expect(find.text('Photo attached'), findsOneWidget);
+    expect(find.byKey(const Key('checkin-media-notice')), findsNothing);
+    expect(saved, [('camera.png', false)]);
+
+    await _save(tester);
+    expect(api.calls.single.photo, photo);
+    expect(api.calls.single.photoFilename, 'camera.png');
+    expect(api.calls.single.photoMime, 'image/png');
+  });
+
+  testWidgets('a camera photo stays attached when the device save fails', (
+    tester,
+  ) async {
+    _useTallScreen(tester);
+    final api = _FakeApi();
+    final photo = base64Decode(_onePixelPng);
+    var saveAttempts = 0;
+    await _openSheet(
+      tester,
+      api: api,
+      pickImage: (_) async =>
+          XFile.fromData(photo, path: 'camera.png', mimeType: 'image/png'),
+      saveMedia: (file, {required isVideo}) async {
+        saveAttempts += 1;
+        throw StateError('permission denied');
+      },
+    );
+
+    await _tapVisible(tester, 'Add a photo');
+    await _tapVisible(tester, 'Take a photo');
+
+    expect(saveAttempts, 1);
+    expect(find.text('Photo attached'), findsOneWidget);
+    expect(find.byKey(const Key('checkin-media-notice')), findsOneWidget);
+    expect(
+      find.textContaining('Could not save the photo to your device'),
+      findsOneWidget,
+    );
+
+    await _save(tester);
+    expect(api.calls.single.photo, photo);
+    expect(api.calls.single.photoFilename, 'camera.png');
+    expect(find.byKey(const Key('checkin-media-notice')), findsNothing);
+  });
+
+  testWidgets('a camera video is saved to the device and still uploaded', (
+    tester,
+  ) async {
+    _useTallScreen(tester);
+    final api = _FakeApi();
+    final video = Uint8List.fromList([
+      0x00,
+      0x00,
+      0x00,
+      0x18,
+      0x66,
+      0x74,
+      0x79,
+      0x70,
+      0x69,
+      0x73,
+      0x6F,
+      0x6D,
+      0x00,
+      0x00,
+      0x02,
+      0x00,
+    ]);
+    final saved = <(String, bool)>[];
+    await _openSheet(
+      tester,
+      api: api,
+      pickVideo: () async =>
+          XFile.fromData(video, path: 'clip.mp4', mimeType: 'video/mp4'),
+      saveMedia: (file, {required isVideo}) async {
+        saved.add((file.path, isVideo));
+      },
+    );
+
+    await _tapVisible(tester, 'Add a video');
+
+    expect(find.text('Video attached'), findsOneWidget);
+    expect(saved, [('clip.mp4', true)]);
+
+    await _save(tester);
+    expect(api.calls.single.photo, video);
+    expect(api.calls.single.photoFilename, 'clip.mp4');
+    expect(api.calls.single.photoMime, 'video/mp4');
+  });
+
+  testWidgets('a camera video stays attached when the device save fails', (
+    tester,
+  ) async {
+    _useTallScreen(tester);
+    final api = _FakeApi();
+    final video = Uint8List.fromList([1, 2, 3, 4]);
+    await _openSheet(
+      tester,
+      api: api,
+      pickVideo: () async =>
+          XFile.fromData(video, path: 'clip.mp4', mimeType: 'video/mp4'),
+      saveMedia: (file, {required isVideo}) async {
+        throw StateError('no gallery permission');
+      },
+    );
+
+    await _tapVisible(tester, 'Add a video');
+
+    expect(find.text('Video attached'), findsOneWidget);
+    expect(
+      find.textContaining('Could not save the video to your device'),
+      findsOneWidget,
+    );
+
+    await _save(tester);
+    expect(api.calls.single.photo, video);
+    expect(api.calls.single.photoMime, 'video/mp4');
+  });
+
+  test('gallery saver requests permission before saving', () async {
+    final calls = <String>[];
+    await saveCameraCaptureToGallery(
+      XFile.fromData(Uint8List.fromList([1]), path: 'shot.jpg'),
+      isVideo: false,
+      hasPermission: () async {
+        calls.add('has');
+        return false;
+      },
+      requestPermission: () async {
+        calls.add('request');
+        return true;
+      },
+      putImage: (path) async => calls.add('put:$path'),
+    );
+    expect(calls, ['has', 'request', 'put:shot.jpg']);
+  });
+
+  test('gallery saver skips permission prompt when already granted', () async {
+    final calls = <String>[];
+    await saveCameraCaptureToGallery(
+      XFile.fromData(Uint8List.fromList([1]), path: 'clip.mp4'),
+      isVideo: true,
+      hasPermission: () async {
+        calls.add('has');
+        return true;
+      },
+      requestPermission: () async {
+        calls.add('request');
+        return true;
+      },
+      putVideo: (path) async => calls.add('put:$path'),
+    );
+    expect(calls, ['has', 'put:clip.mp4']);
+  });
+
+  test('gallery saver fails when permission is denied', () async {
+    var put = false;
+    await expectLater(
+      saveCameraCaptureToGallery(
+        XFile.fromData(Uint8List.fromList([1]), path: 'shot.jpg'),
+        isVideo: false,
+        hasPermission: () async => false,
+        requestPermission: () async => false,
+        putImage: (_) async => put = true,
+      ),
+      throwsA(isA<GalException>()),
+    );
+    expect(put, isFalse);
+  });
+
+  test('gallery saver falls back to bytes when a photo has no path', () async {
+    Uint8List? savedBytes;
+    String? savedName;
+    await saveCameraCaptureToGallery(
+      XFile.fromData(Uint8List.fromList([1, 2, 3]), name: 'shot.png'),
+      isVideo: false,
+      hasPermission: () async => true,
+      putImageBytes: (bytes, {name = 'image'}) async {
+        savedBytes = bytes;
+        savedName = name;
+      },
+    );
+    expect(savedBytes, [1, 2, 3]);
+    expect(savedName, 'photo');
   });
 
   testWidgets('a network failure queues serving, venue and visibility', (
@@ -596,6 +815,7 @@ void main() {
       api: api,
       pickVideo: () async =>
           XFile.fromData(video, path: 'clip.mp4', mimeType: 'video/mp4'),
+      saveMedia: (file, {required isVideo}) async {},
     );
 
     await _tapVisible(tester, 'Add a video');

@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gal/gal.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -26,6 +27,70 @@ const maxVideoAttachmentBytes = 20 * 1024 * 1024;
 /// supplied. Production code leaves these null and uses [ImagePicker].
 typedef CheckinImagePicker = Future<XFile?> Function(ImageSource source);
 typedef CheckinVideoPicker = Future<XFile?> Function();
+
+/// Test seam: saves a camera capture to the device's own gallery. Production
+/// code leaves this null and uses [Gal] through [saveCameraCaptureToGallery].
+typedef CheckinMediaSaver =
+    Future<void> Function(XFile file, {required bool isVideo});
+
+/// Saves a camera capture into the device's shared gallery so a picture or clip
+/// survives even if the check-in upload fails or is queued offline.
+///
+/// On Android API 29+ no storage permission is needed; on older versions this
+/// asks for `WRITE_EXTERNAL_STORAGE` once. The platform calls are injectable so
+/// the permission path can be tested without a platform channel. Throws a
+/// [GalException] when permission is denied or the file cannot be stored, so
+/// the caller can warn without losing the captured bytes.
+Future<void> saveCameraCaptureToGallery(
+  XFile file, {
+  required bool isVideo,
+  Future<bool> Function()? hasPermission,
+  Future<bool> Function()? requestPermission,
+  Future<void> Function(String path)? putImage,
+  Future<void> Function(String path)? putVideo,
+  Future<void> Function(Uint8List bytes, {String name})? putImageBytes,
+}) async {
+  final checkPermission = hasPermission ?? Gal.hasPermission;
+  final askPermission = requestPermission ?? Gal.requestPermission;
+  final saveImage = putImage ?? Gal.putImage;
+  final saveVideo = putVideo ?? Gal.putVideo;
+  final saveImageBytes =
+      putImageBytes ??
+      ((bytes, {name = 'image'}) => Gal.putImageBytes(bytes, name: name));
+
+  if (!await checkPermission() && !await askPermission()) {
+    throw GalException(
+      type: GalExceptionType.permissionDenied,
+      platformException: PlatformException(code: 'PERMISSION_DENIED'),
+      stackTrace: StackTrace.empty,
+    );
+  }
+
+  final path = file.path;
+  if (path.isNotEmpty) {
+    if (isVideo) {
+      await saveVideo(path);
+    } else {
+      await saveImage(path);
+    }
+    return;
+  }
+
+  // Gal only has a byte-based saver for images. A video without a path cannot
+  // be persisted here, so surface it as a failure for the warning.
+  if (isVideo) {
+    throw GalException(
+      type: GalExceptionType.notSupportedFormat,
+      platformException: PlatformException(code: 'NOT_SUPPORTED_FORMAT'),
+      stackTrace: StackTrace.empty,
+    );
+  }
+  final bytes = await file.readAsBytes();
+  var name = file.name;
+  final dot = name.lastIndexOf('.');
+  if (dot > 0) name = name.substring(0, dot);
+  await saveImageBytes(bytes, name: name.isEmpty ? 'photo' : name);
+}
 
 /// What happened when the sheet closed. A queued check-in has no server id yet.
 class CheckinSave {
@@ -65,6 +130,7 @@ class CheckinSheet extends ConsumerStatefulWidget {
     this.existing,
     this.pickImage,
     this.pickVideo,
+    this.saveMedia,
     this.locationProvider,
     this.permissionChecker,
     this.permissionRequester,
@@ -82,6 +148,10 @@ class CheckinSheet extends ConsumerStatefulWidget {
   /// Optional overrides so widget tests can attach media without a camera.
   final CheckinImagePicker? pickImage;
   final CheckinVideoPicker? pickVideo;
+
+  /// Optional override so widget tests can verify device-gallery saves without
+  /// touching platform channels.
+  final CheckinMediaSaver? saveMedia;
 
   /// Location hooks mirror [NearbyScreen], so tests never touch a platform
   /// channel and permission is only requested from a tap.
@@ -144,6 +214,10 @@ class _CheckinSheetState extends ConsumerState<CheckinSheet> {
   String? _error;
   String? _priceError;
   String? _currencyError;
+
+  /// Non-fatal notice shown under the attachment when a camera capture could
+  /// not be copied to the device gallery. Never blocks preview or upload.
+  String? _mediaNotice;
 
   final List<FriendUser> _tagged = [];
   double? _lat;
@@ -294,6 +368,7 @@ class _CheckinSheetState extends ConsumerState<CheckinSheet> {
       _photoBytes = null;
       _photoName = null;
       _photoMime = null;
+      _mediaNotice = null;
     });
   }
 
@@ -302,7 +377,25 @@ class _CheckinSheetState extends ConsumerState<CheckinSheet> {
       _videoBytes = null;
       _videoName = null;
       _videoMime = null;
+      _mediaNotice = null;
     });
+  }
+
+  /// Copies a camera capture to the device gallery. Returns false instead of
+  /// throwing when the save or permission fails, so the capture still previews
+  /// and uploads. A gallery pick is already on the device and skips this.
+  Future<bool> _saveCaptureToDevice(XFile file, {required bool isVideo}) async {
+    try {
+      final saver = widget.saveMedia;
+      if (saver != null) {
+        await saver(file, isVideo: isVideo);
+      } else {
+        await saveCameraCaptureToGallery(file, isVideo: isVideo);
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<void> _pickPhoto() async {
@@ -319,6 +412,7 @@ class _CheckinSheetState extends ConsumerState<CheckinSheet> {
     setState(() {
       _picking = true;
       _error = null;
+      _mediaNotice = null;
     });
     try {
       final XFile? picked;
@@ -340,6 +434,11 @@ class _CheckinSheetState extends ConsumerState<CheckinSheet> {
         setState(() => _error = 'That photo came back empty. Try another one.');
         return;
       }
+      var savedToDevice = true;
+      if (source == ImageSource.camera) {
+        savedToDevice = await _saveCaptureToDevice(file, isVideo: false);
+        if (!mounted) return;
+      }
       setState(() {
         _videoBytes = null;
         _videoName = null;
@@ -347,6 +446,10 @@ class _CheckinSheetState extends ConsumerState<CheckinSheet> {
         _photoBytes = bytes;
         _photoName = _nameOr(file.name, 'photo.jpg');
         _photoMime = _mimeFor(file.mimeType, _photoName!, image: true);
+        _mediaNotice = savedToDevice
+            ? null
+            : 'Could not save the photo to your device. It is still attached '
+                  'to this check-in.';
       });
     } catch (_) {
       if (!mounted) return;
@@ -361,6 +464,7 @@ class _CheckinSheetState extends ConsumerState<CheckinSheet> {
     setState(() {
       _picking = true;
       _error = null;
+      _mediaNotice = null;
     });
     try {
       final XFile? picked;
@@ -377,10 +481,17 @@ class _CheckinSheetState extends ConsumerState<CheckinSheet> {
       final file = picked;
       final bytes = await file.readAsBytes();
       if (!mounted) return;
+      final savedToDevice = await _saveCaptureToDevice(file, isVideo: true);
+      if (!mounted) return;
+      final notice = savedToDevice
+          ? null
+          : 'Could not save the video to your device. It is still attached '
+                'to this check-in.';
       if (bytes.length > maxVideoAttachmentBytes) {
-        setState(
-          () => _error = 'That video is over 20 MB. Try a shorter clip.',
-        );
+        setState(() {
+          _mediaNotice = notice;
+          _error = 'That video is over 20 MB. Try a shorter clip.';
+        });
         return;
       }
       setState(() {
@@ -390,6 +501,7 @@ class _CheckinSheetState extends ConsumerState<CheckinSheet> {
         _videoBytes = bytes;
         _videoName = _nameOr(file.name, 'video.mp4');
         _videoMime = _mimeFor(file.mimeType, _videoName!, image: false);
+        _mediaNotice = notice;
       });
     } catch (_) {
       if (!mounted) return;
@@ -1527,7 +1639,44 @@ class _CheckinSheetState extends ConsumerState<CheckinSheet> {
               ),
             ],
           ),
+        if (_mediaNotice != null) ...[
+          const SizedBox(height: 8),
+          _mediaNoticeBanner(theme),
+        ],
       ],
+    );
+  }
+
+  Widget _mediaNoticeBanner(ThemeData theme) {
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        key: const Key('checkin-media-notice'),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.secondaryContainer.withValues(alpha: 0.55),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              Icons.info_outline_rounded,
+              size: 18,
+              color: theme.colorScheme.onSecondaryContainer,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                _mediaNotice!,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSecondaryContainer,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
