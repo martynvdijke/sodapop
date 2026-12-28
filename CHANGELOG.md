@@ -1,3 +1,10 @@
+## [1.45.1](https://github.com/martynvdijke/sodapop/compare/v1.45.0...v1.45.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* **mobile:** save camera photos and videos to device gallery ([#61](https://github.com/martynvdijke/sodapop/issues/61)) ([fa5fe0d](https://github.com/martynvdijke/sodapop/commit/fa5fe0d1816aea15c7c50cf58851054fc470d33b))
+
 # [1.45.0](https://github.com/martynvdijke/sodapop/compare/v1.44.6...v1.45.0) (2026-12-28)
 
 
