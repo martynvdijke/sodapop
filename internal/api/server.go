@@ -15,6 +15,7 @@ import (
 	"sodapop/ent"
 	"sodapop/internal/account"
 	"sodapop/internal/ai"
+	"sodapop/internal/audit"
 	"sodapop/internal/auth"
 	"sodapop/internal/badges"
 	"sodapop/internal/catalog"
@@ -60,9 +61,24 @@ type Server struct {
 	// Realtime feeds the notification stream. When nil the stream falls back to
 	// its reconciliation tick.
 	Realtime *realtime.Bus
+	// Audit is the append-only audit writer; nil derives one from DB and Log.
+	Audit *audit.Writer
 
 	routes    []string
 	castLinks *castLinkStore
+}
+
+// auditor returns the configured audit writer or one backed by the server DB.
+func (s *Server) auditor() *audit.Writer {
+	if s != nil && s.Audit != nil {
+		return s.Audit
+	}
+	var database *db.DB
+	var log *slog.Logger
+	if s != nil {
+		database, log = s.DB, s.Log
+	}
+	return audit.New(database, log)
 }
 
 // route registers one method+pattern with the mux and records it for the
@@ -238,6 +254,7 @@ func (s *Server) Register(mux *http.ServeMux) {
 	s.route(mux, "DELETE /api/v1/venues/{id}/shelf/{report_id}", s.protect("write", true, s.venueShelfDelete))
 	s.route(mux, "GET /api/v1/admin/overview", s.protect("read", false, s.adminOverview))
 	s.route(mux, "GET /api/v1/admin/overview/counts", s.protect("read", false, s.adminOverviewCounts))
+	s.route(mux, "GET /api/v1/admin/audit", s.protect("read", false, s.auditAdmin))
 	s.route(mux, "GET /api/v1/admin/reports/{id}/notes", s.protect("read", false, s.listReportNotes))
 	s.route(mux, "POST /api/v1/admin/reports/{id}/notes", s.protect("write", true, s.createReportNote))
 	s.route(mux, "DELETE /api/v1/admin/notes/{id}", s.protect("write", true, s.deleteAdminNote))
@@ -273,6 +290,8 @@ func (s *Server) protectWithLimit(scope string, verified bool, prefix string, fn
 			writeError(w, http.StatusForbidden, "email_not_verified", "verify your email address before writing")
 			return
 		}
+		// Enrich the request audit context with the bearer-token account.
+		audit.SetActor(r.Context(), "user", tok.User.ID, tok.User.Handle, string(tok.User.Role), "bearer")
 		key := prefix + tok.Row.ID
 		limit, window := s.Cfg.RateLimitPerMin, time.Minute
 		if prefix != "" {

@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"sodapop/internal/ai"
+	"sodapop/internal/audit"
 	"sodapop/internal/auth"
 )
 
@@ -24,6 +25,7 @@ func (s *Server) aiDraft(w http.ResponseWriter, r *http.Request, tok *auth.APITo
 		s.writeAIError(w, err)
 		return nil
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "ai.draft.create", EntityType: "ai_draft", EntityID: session.ID, HTTPStatus: http.StatusOK, Summary: tok.User.Handle + " started an AI drink draft"})
 	turn, err := ai.DraftTurnFromSession(session)
 	if err != nil {
 		s.writeAIError(w, err)
@@ -46,6 +48,7 @@ func (s *Server) aiTastingNote(w http.ResponseWriter, r *http.Request, tok *auth
 	if err != nil {
 		return err
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "ai.tasting_note", EntityType: "user", EntityID: tok.User.ID, HTTPStatus: http.StatusOK, Summary: tok.User.Handle + " generated an AI tasting note"})
 	writeJSON(w, http.StatusOK, map[string]any{"data": map[string]any{"note": note}})
 	return nil
 }

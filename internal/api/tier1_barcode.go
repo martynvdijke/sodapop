@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"sodapop/internal/audit"
 	"sodapop/internal/auth"
 	"sodapop/internal/catalog"
 )
@@ -64,6 +65,7 @@ func (s *Server) contributeBarcode(w http.ResponseWriter, r *http.Request, tok *
 	if created {
 		status = http.StatusCreated
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "drink.barcode.contribute", EntityType: "drink", EntityID: r.PathValue("slug"), HTTPStatus: status, Summary: tok.User.Handle + " contributed barcode " + gtin + " to drink " + r.PathValue("slug"), Metadata: map[string]any{"gtin": gtin, "created": created}})
 	writeJSON(w, status, map[string]any{"gtin": gtin, "created": created})
 	return nil
 }

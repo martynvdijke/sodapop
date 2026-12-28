@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strings"
 
+	"sodapop/internal/audit"
 	"sodapop/internal/social"
 )
 
@@ -47,6 +48,7 @@ func (s *Server) blockUser(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	s.audit(r, audit.Entry{Action: "user.block", EntityType: "user", EntityID: handle, Summary: u.Handle + " blocked @" + handle, HTTPStatus: http.StatusFound})
 	http.Redirect(w, r, blockRedirect(r, handle, "/settings/blocked"), http.StatusFound)
 }
 
@@ -66,6 +68,7 @@ func (s *Server) unblockUser(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	s.audit(r, audit.Entry{Action: "user.unblock", EntityType: "user", EntityID: handle, Summary: u.Handle + " unblocked @" + handle, HTTPStatus: http.StatusFound})
 	http.Redirect(w, r, blockRedirect(r, handle, "/settings/blocked"), http.StatusFound)
 }
 

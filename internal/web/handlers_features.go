@@ -20,6 +20,7 @@ import (
 	"sodapop/ent/report"
 	"sodapop/ent/user"
 	"sodapop/ent/venuemedia"
+	"sodapop/internal/audit"
 	"sodapop/internal/db"
 	"sodapop/internal/mix"
 	"sodapop/internal/venues"
@@ -84,13 +85,14 @@ func (s *Server) listCreate(w http.ResponseWriter, r *http.Request) {
 	if vis != "public" && vis != "friends" && vis != "private" {
 		vis = "private"
 	}
-	_, err := s.Auth.Client.List.Create().
+	l, err := s.Auth.Client.List.Create().
 		SetUserID(u.ID).SetName(name).SetDescription(strings.TrimSpace(r.FormValue("description"))).
 		SetVisibility(list.Visibility(vis)).SetSlug(slugifyFeature(name)).Save(r.Context())
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
+	s.audit(r, audit.Entry{Action: "list.create", EntityType: "list", EntityID: l.ID, Summary: u.Handle + " created list \"" + name + "\"", HTTPStatus: http.StatusFound, Metadata: map[string]any{"name": name, "visibility": vis}})
 	http.Redirect(w, r, "/lists", http.StatusFound)
 }
 
@@ -460,10 +462,12 @@ func (s *Server) reportSubmit(w http.ResponseWriter, r *http.Request) {
 	if entityRef != "" {
 		create.SetEntityRef(entityRef)
 	}
-	if _, err := create.Save(r.Context()); err != nil {
+	reportRow, err := create.Save(r.Context())
+	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
+	s.audit(r, audit.Entry{Action: "report.create", EntityType: "report", EntityID: intID(reportRow.ID), Summary: u.Handle + " reported " + kind + " " + entityRef, HTTPStatus: http.StatusFound, Metadata: map[string]any{"entity": kind, "entity_id": entityID, "entity_ref": entityRef, "reason": reportRow.Reason}})
 	target := "/"
 	if ref := r.Header.Get("Referer"); ref != "" {
 		if parsed, err := url.Parse(ref); err == nil &&
@@ -791,6 +795,7 @@ func (s *Server) mixCreate(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+	s.audit(r, audit.Entry{Action: "mix.create", EntityType: "mix", EntityID: intID(m.ID), Summary: u.Handle + " created mix \"" + m.Name + "\" (#" + intID(m.ID) + ")", HTTPStatus: http.StatusFound, Metadata: map[string]any{"name": m.Name, "components": len(components), "visibility": m.Visibility}})
 	http.Redirect(w, r, "/mix/"+m.Slug, http.StatusFound)
 }
 
@@ -897,6 +902,7 @@ func (s *Server) venueCreate(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
+	s.audit(r, audit.Entry{Action: "venue.create", EntityType: "venue", EntityID: strconv.Itoa(v.ID), Summary: u.Handle + " added venue " + v.Name + " (#" + strconv.Itoa(v.ID) + ")", HTTPStatus: http.StatusFound, Metadata: map[string]any{"name": v.Name, "city": v.City}})
 	http.Redirect(w, r, "/venues/"+strconv.Itoa(v.ID), http.StatusFound)
 }
 

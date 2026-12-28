@@ -10,6 +10,7 @@ import (
 	"sodapop/ent"
 	"sodapop/ent/drink"
 	"sodapop/ent/user"
+	"sodapop/internal/audit"
 	"sodapop/internal/checkins"
 	"sodapop/internal/comments"
 )
@@ -150,6 +151,7 @@ func (s *Server) notificationsRead(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	s.audit(r, audit.Entry{Action: "notification.read", EntityType: "notification", EntityID: r.FormValue("id"), Summary: u.Handle + " marked notifications read", HTTPStatus: http.StatusFound})
 	http.Redirect(w, r, "/notifications", http.StatusFound)
 }
 
@@ -265,7 +267,8 @@ func (s *Server) checkinDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u := UserFromContext(r)
-	if err := s.Checkins.Delete(r.Context(), u.ID, r.PathValue("id")); err != nil {
+	id := r.PathValue("id")
+	if err := s.Checkins.Delete(r.Context(), u.ID, id); err != nil {
 		if errors.Is(err, checkins.ErrNotFound) || errors.Is(err, checkins.ErrForbidden) {
 			http.NotFound(w, r)
 			return
@@ -273,6 +276,7 @@ func (s *Server) checkinDelete(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	s.audit(r, audit.Entry{Action: "checkin.delete", EntityType: "checkin", EntityID: id, Summary: u.Handle + " deleted check-in #" + id, HTTPStatus: http.StatusFound})
 	http.Redirect(w, r, "/you", http.StatusFound)
 }
 

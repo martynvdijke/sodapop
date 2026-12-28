@@ -14,6 +14,7 @@ import (
 	"sodapop/ent/user"
 	"sodapop/ent/usersetting"
 	"sodapop/internal/account"
+	"sodapop/internal/audit"
 	"sodapop/internal/auth"
 	"sodapop/internal/db"
 )
@@ -144,6 +145,7 @@ func (s *Server) settingsProfile(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	s.audit(r, audit.Entry{Action: "profile.update", EntityType: "user", EntityID: u.ID, Summary: u.Handle + " updated profile", HTTPStatus: http.StatusFound, Metadata: map[string]any{"changed_fields": []string{"display_name", "bio"}}})
 	http.Redirect(w, r, "/settings", http.StatusFound)
 }
 
@@ -177,6 +179,7 @@ func (s *Server) settingsAvatar(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	s.audit(r, audit.Entry{Action: "profile.avatar.update", EntityType: "media", EntityID: row.ID, Summary: u.Handle + " updated avatar", HTTPStatus: http.StatusFound})
 	http.Redirect(w, r, "/settings", http.StatusFound)
 }
 
@@ -191,6 +194,7 @@ func (s *Server) settingsAvatarDelete(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	s.audit(r, audit.Entry{Action: "profile.avatar.delete", EntityType: "user", EntityID: u.ID, Summary: u.Handle + " removed avatar", HTTPStatus: http.StatusFound})
 	http.Redirect(w, r, "/settings", http.StatusFound)
 }
 
@@ -241,6 +245,7 @@ func (s *Server) settingsPreferences(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	s.audit(r, audit.Entry{Action: "settings.preferences.update", EntityType: "user", EntityID: u.ID, Summary: u.Handle + " updated preferences", HTTPStatus: http.StatusFound})
 	http.Redirect(w, r, "/settings", http.StatusFound)
 }
 
@@ -277,6 +282,7 @@ func (s *Server) settingsPrivacy(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	s.audit(r, audit.Entry{Action: "settings.privacy.update", EntityType: "user", EntityID: u.ID, Summary: u.Handle + " updated privacy settings", HTTPStatus: http.StatusFound, Metadata: map[string]any{"default_visibility": visibility, "public_profile": r.Form.Has("public_profile"), "analytics_opt_out": r.Form.Has("analytics_opt_out")}})
 	http.Redirect(w, r, "/settings", http.StatusFound)
 }
 
@@ -297,6 +303,7 @@ func (s *Server) settingsPassword(w http.ResponseWriter, r *http.Request) {
 		sessionID = strconv.Itoa(sess.ID)
 	}
 	if err := s.Auth.ChangePassword(r.Context(), u.ID, current, next, sessionID); err != nil {
+		s.audit(r, audit.Entry{Action: "auth.password.change.failure", EntityType: "user", EntityID: u.ID, Summary: u.Handle + " failed to change password", Outcome: "failure", HTTPStatus: http.StatusBadRequest})
 		switch {
 		case errors.Is(err, auth.ErrInvalidCredentials):
 			s.renderSettingsError(w, r, http.StatusBadRequest, "Current password is incorrect.")
@@ -309,6 +316,7 @@ func (s *Server) settingsPassword(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	s.audit(r, audit.Entry{Action: "auth.password.change", EntityType: "user", EntityID: u.ID, Summary: u.Handle + " changed password", HTTPStatus: http.StatusFound})
 	http.Redirect(w, r, "/settings", http.StatusFound)
 }
 
@@ -321,6 +329,7 @@ func (s *Server) settingsSessionRevoke(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	s.audit(r, audit.Entry{Action: "auth.session.revoke", EntityType: "session", EntityID: r.PathValue("id"), Summary: u.Handle + " revoked session " + r.PathValue("id"), HTTPStatus: http.StatusFound})
 	http.Redirect(w, r, "/settings", http.StatusFound)
 }
 
@@ -337,6 +346,7 @@ func (s *Server) settingsLogoutAll(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	s.audit(r, audit.Entry{Action: "auth.session.revoke_all", EntityType: "user", EntityID: u.ID, Summary: u.Handle + " revoked all other sessions", HTTPStatus: http.StatusFound})
 	http.Redirect(w, r, "/settings", http.StatusFound)
 }
 
@@ -357,6 +367,7 @@ func (s *Server) settingsDelete(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	s.audit(r, audit.Entry{Action: "account.delete", EntityType: "user", EntityID: u.ID, Summary: u.Handle + " deleted their account", HTTPStatus: http.StatusFound})
 	s.Auth.ClearSessionCookie(w, r)
 	http.Redirect(w, r, "/", http.StatusFound)
 }
@@ -392,7 +403,9 @@ func (s *Server) forgotSubmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Always report the same outcome, whether or not the address exists.
-	if err := s.Auth.IssuePasswordReset(r.Context(), r.FormValue("email")); err != nil {
+	emailAddr := strings.ToLower(strings.TrimSpace(r.FormValue("email")))
+	s.audit(r, audit.Entry{Action: "auth.password.reset.request", EntityType: "user", ActorUsername: emailAddr, AuthMethod: "password", Summary: "password reset requested for " + emailAddr, HTTPStatus: http.StatusOK, Metadata: map[string]any{"email": emailAddr}})
+	if err := s.Auth.IssuePasswordReset(r.Context(), emailAddr); err != nil {
 		s.Log.Warn("password reset email failed", "err", err)
 	}
 	s.render(w, r, http.StatusOK, "forgot", map[string]any{
@@ -445,6 +458,7 @@ func (s *Server) resetSubmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.Auth.ConsumePasswordReset(r.Context(), token, next); err != nil {
+		s.audit(r, audit.Entry{Action: "auth.password.reset.failure", EntityType: "user", AuthMethod: "password", Outcome: "failure", HTTPStatus: http.StatusBadRequest, Summary: "password reset failed", Metadata: map[string]any{"reason": "invalid_or_weak"}})
 		switch {
 		case errors.Is(err, auth.ErrInvalidResetToken):
 			s.render(w, r, http.StatusBadRequest, "reset", map[string]any{
@@ -462,5 +476,6 @@ func (s *Server) resetSubmit(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	s.audit(r, audit.Entry{Action: "auth.password.reset.success", EntityType: "user", AuthMethod: "password", HTTPStatus: http.StatusFound, Summary: "password reset completed"})
 	http.Redirect(w, r, "/login", http.StatusFound)
 }

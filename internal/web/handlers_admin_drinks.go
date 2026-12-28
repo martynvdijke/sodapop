@@ -12,6 +12,7 @@ import (
 	"sodapop/ent/list"
 	"sodapop/ent/listitem"
 	"sodapop/ent/notification"
+	"sodapop/internal/audit"
 	"sodapop/internal/catalog"
 )
 
@@ -101,6 +102,7 @@ func (s *Server) adminDrinkStatus(w http.ResponseWriter, r *http.Request) {
 		s.notifyWishlistDiscontinued(r, id, row.Name)
 	}
 
+	s.audit(r, audit.Entry{Action: "admin.drink.status", EntityType: "drink", EntityID: intID(id), Summary: "admin changed drink " + row.Name + " status to " + string(status), HTTPStatus: http.StatusFound, Metadata: map[string]any{"slug": row.Slug, "previous": string(previous), "status": string(status)}})
 	http.Redirect(w, r, "/drinks/"+row.Slug, http.StatusFound)
 }
 

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"sodapop/internal/audit"
 	"sodapop/internal/checkins"
 	"sodapop/internal/comments"
 )
@@ -201,6 +202,7 @@ func (s *Server) checkinEditSubmit(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	s.audit(r, audit.Entry{Action: "checkin.update", EntityType: "checkin", EntityID: detail.ID, Summary: u.Handle + " edited check-in #" + detail.ID, HTTPStatus: http.StatusFound, Metadata: map[string]any{"changed_fields": []string{"rating", "serving", "prep_method", "prep_note", "note", "visibility", "venue", "price"}}})
 	http.Redirect(w, r, "/checkins/"+detail.ID, http.StatusFound)
 }
 
@@ -246,6 +248,7 @@ func (s *Server) commentEdit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	s.audit(r, audit.Entry{Action: "comment.update", EntityType: "comment", EntityID: commentID, Summary: u.Handle + " edited comment " + commentID, HTTPStatus: http.StatusFound, Metadata: map[string]any{"checkin_id": checkinID}})
 	target := "/"
 	if checkinID != "" {
 		target = "/checkins/" + checkinID + "#comment-" + commentID

@@ -7,6 +7,7 @@ import (
 	"sodapop/ent"
 	"sodapop/ent/user"
 	"sodapop/internal/adminnotes"
+	"sodapop/internal/audit"
 	"sodapop/internal/auth"
 )
 
@@ -70,6 +71,7 @@ func (s *Server) createReportNote(w http.ResponseWriter, r *http.Request, tok *a
 		}
 		return err
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "admin_note.create", EntityType: "admin_note", EntityID: strconv.Itoa(row.ID), HTTPStatus: http.StatusCreated, Summary: tok.User.Handle + " added an internal note to report #" + strconv.Itoa(id), Metadata: map[string]any{"report_id": id}})
 	dto := map[string]any{
 		"id":            row.ID,
 		"author_handle": tok.User.Handle,
@@ -98,6 +100,7 @@ func (s *Server) deleteAdminNote(w http.ResponseWriter, r *http.Request, tok *au
 		}
 		return err
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "admin_note.delete", EntityType: "admin_note", EntityID: strconv.Itoa(id), HTTPStatus: http.StatusNoContent, Summary: tok.User.Handle + " deleted internal note #" + strconv.Itoa(id)})
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }

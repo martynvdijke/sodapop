@@ -1,0 +1,96 @@
+{{define "content"}}
+<div class="admin-head">
+  <div>
+    <p class="eyebrow">Admin</p>
+    <h1>Audit log</h1>
+    <p class="lede">Account and operation audit trail: who did what, to which record, from which IP and with what outcome. Newest first.</p>
+  </div>
+</div>
+{{template "adminnav" "audit"}}
+
+{{if .Error}}<p class="banner error" role="alert">{{.Error}}</p>{{end}}
+
+<section class="admin-section" aria-labelledby="audit-filter-title">
+  <h2 id="audit-filter-title">Filter</h2>
+  <form method="get" action="/admin/audit" class="audit-filter form-grid">
+    <label>Actor
+      <input type="text" name="actor" value="{{.Filter.Actor}}" placeholder="username or id">
+    </label>
+    <label>Action
+      <input type="text" name="action" value="{{.Filter.Action}}" placeholder="auth.login or http.*">
+    </label>
+    <label>Entity type
+      <input type="text" name="entity_type" value="{{.Filter.EntityType}}" placeholder="checkin">
+    </label>
+    <label>Entity ID
+      <input type="text" name="entity_id" value="{{.Filter.EntityID}}">
+    </label>
+    <label>IP
+      <input type="text" name="ip" value="{{.Filter.IP}}">
+    </label>
+    <label>Outcome
+      <select name="outcome">
+        <option value=""{{if eq .Filter.Outcome ""}} selected{{end}}>Any</option>
+        <option value="success"{{if eq .Filter.Outcome "success"}} selected{{end}}>success</option>
+        <option value="failure"{{if eq .Filter.Outcome "failure"}} selected{{end}}>failure</option>
+        <option value="denied"{{if eq .Filter.Outcome "denied"}} selected{{end}}>denied</option>
+      </select>
+    </label>
+    <label>From
+      <input type="text" name="from" value="{{.Filter.From}}" placeholder="YYYY-MM-DD or RFC3339">
+    </label>
+    <label>To
+      <input type="text" name="to" value="{{.Filter.To}}" placeholder="YYYY-MM-DD or RFC3339">
+    </label>
+    <div class="form-actions">
+      <button class="btn btn-small" type="submit">Apply</button>
+      <a class="btn btn-small" href="/admin/audit">Reset</a>
+    </div>
+  </form>
+</section>
+
+<section class="admin-section" aria-labelledby="audit-rows-title">
+  <h2 id="audit-rows-title">Entries <span class="muted">({{.Total}} total)</span></h2>
+  {{if .Empty}}
+  <p class="muted">No audit entries match these filters yet.</p>
+  {{else}}
+  <div class="table-wrap">
+    <table class="admin-table audit-table">
+      <thead>
+        <tr>
+          <th>Time (UTC)</th>
+          <th>Actor</th>
+          <th>IP</th>
+          <th>Action</th>
+          <th>Entity</th>
+          <th>Summary</th>
+          <th>Outcome</th>
+          <th>Details</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Rows}}
+        <tr>
+          <td class="nowrap">{{.When}}</td>
+          <td>
+            {{.Actor}}{{if .ActorRole}}<br><span class="muted">{{.ActorRole}}</span>{{end}}
+            {{if .Auth}}<br><span class="muted">{{.Auth}}</span>{{end}}
+          </td>
+          <td class="nowrap">{{.IP}}</td>
+          <td><code>{{.Action}}</code></td>
+          <td>{{.Entity}}</td>
+          <td>{{.Summary}}</td>
+          <td><span class="pill{{if eq .Outcome "denied"}} pill-warn{{end}}">{{.Outcome}}{{if .HTTP}} · {{.HTTP}}{{end}}</span></td>
+          <td><code class="audit-meta">{{.Metadata}}</code></td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{end}}
+  <nav aria-label="Audit pages" class="activity-pager">
+    {{if .NewerHref}}<a class="btn btn-small" href="{{.NewerHref}}" rel="prev">Newer</a>{{end}}
+    {{if .OlderHref}}<a class="btn btn-small" href="{{.OlderHref}}" rel="next">Older</a>{{end}}
+  </nav>
+</section>
+{{end}}

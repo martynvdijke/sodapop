@@ -3,6 +3,7 @@ package api
 import (
 	"net/http"
 
+	"sodapop/internal/audit"
 	"sodapop/internal/auth"
 	"sodapop/internal/comments"
 )
@@ -43,6 +44,7 @@ func (s *Server) createComment(w http.ResponseWriter, r *http.Request, tok *auth
 	if err != nil {
 		return err
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "comment.create", EntityType: "comment", EntityID: c.ID, HTTPStatus: http.StatusCreated, Summary: tok.User.Handle + " commented on check-in #" + r.PathValue("id"), Metadata: map[string]any{"checkin_id": r.PathValue("id"), "length": len(in.Body)}})
 	view := comments.Comment{
 		ID:          c.ID,
 		UserID:      c.UserID,
@@ -61,9 +63,11 @@ func (s *Server) createComment(w http.ResponseWriter, r *http.Request, tok *auth
 // comment when the token holder is an admin. Non-owners get 404 rather than 403
 // so they cannot tell whether the comment exists.
 func (s *Server) deleteComment(w http.ResponseWriter, r *http.Request, tok *auth.APIToken) error {
-	if err := s.Comments.Delete(r.Context(), tok.User.ID, isAdmin(tok), r.PathValue("id")); err != nil {
+	id := r.PathValue("id")
+	if err := s.Comments.Delete(r.Context(), tok.User.ID, isAdmin(tok), id); err != nil {
 		return err
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "comment.delete", EntityType: "comment", EntityID: id, HTTPStatus: http.StatusNoContent, Summary: tok.User.Handle + " deleted comment " + id, Metadata: map[string]any{"moderator": isAdmin(tok)}})
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }

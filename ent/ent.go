@@ -13,6 +13,7 @@ import (
 	"sodapop/ent/aiendpoint"
 	"sodapop/ent/apitoken"
 	"sodapop/ent/appsetting"
+	"sodapop/ent/auditlog"
 	"sodapop/ent/badge"
 	"sodapop/ent/block"
 	"sodapop/ent/brand"
@@ -131,6 +132,7 @@ func checkColumn(t, c string) error {
 			activity.Table:               activity.ValidColumn,
 			adminnote.Table:              adminnote.ValidColumn,
 			appsetting.Table:             appsetting.ValidColumn,
+			auditlog.Table:               auditlog.ValidColumn,
 			badge.Table:                  badge.ValidColumn,
 			block.Table:                  block.ValidColumn,
 			brand.Table:                  brand.ValidColumn,

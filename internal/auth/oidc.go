@@ -18,6 +18,7 @@ import (
 	"sodapop/ent"
 	"sodapop/ent/user"
 	"sodapop/ent/useridentity"
+	"sodapop/internal/audit"
 	"sodapop/internal/db"
 	"sodapop/internal/telemetry"
 )
@@ -145,7 +146,13 @@ func (s *Service) BeginLogin(w http.ResponseWriter, r *http.Request) {
 func (s *Service) CompleteLogin(ctx context.Context, w http.ResponseWriter, r *http.Request) error {
 	w.Header().Set("Cache-Control", "no-store")
 	mobile := isMobileOIDC(r)
+	recorder := audit.New(s.DB, nil)
 	fail := func(code string, err error) error {
+		recorder.Record(ctx, audit.Entry{
+			Action: "auth.oidc.callback.failure", EntityType: "user", AuthMethod: "oidc",
+			Outcome: "failure", HTTPStatus: http.StatusUnauthorized, Summary: "OIDC sign-in failed (" + code + ")",
+			Metadata: map[string]any{"reason": code, "mobile": mobile},
+		})
 		s.clearOIDCCookies(w, r)
 		if mobile {
 			http.Redirect(w, r, mobileAuthCallbackURL+"?error="+url.QueryEscape(code), http.StatusFound)
@@ -218,6 +225,12 @@ func (s *Service) CompleteLogin(ctx context.Context, w http.ResponseWriter, r *h
 		if err != nil {
 			return fail("oidc_handoff", err)
 		}
+		recorder.Record(ctx, audit.Entry{
+			Action: "auth.oidc.callback", EntityType: "user", EntityID: u.ID,
+			ActorType: "user", ActorID: u.ID, ActorUsername: u.Handle, ActorRole: string(u.Role),
+			AuthMethod: "oidc", HTTPStatus: http.StatusFound, Summary: u.Handle + " signed in via OIDC (mobile handoff)",
+			Metadata: map[string]any{"mobile": true},
+		})
 		s.clearOIDCCookies(w, r)
 		http.Redirect(w, r, mobileAuthCallbackURL+"?code="+url.QueryEscape(appCode), http.StatusFound)
 		return nil
@@ -228,6 +241,12 @@ func (s *Service) CompleteLogin(ctx context.Context, w http.ResponseWriter, r *h
 	}
 	s.SetSessionCookie(w, r, res.Token, res.ExpiresAt)
 	s.clearOIDCCookies(w, r)
+	recorder.Record(ctx, audit.Entry{
+		Action: "auth.oidc.callback", EntityType: "user", EntityID: u.ID,
+		ActorType: "user", ActorID: u.ID, ActorUsername: u.Handle, ActorRole: string(u.Role),
+		AuthMethod: "oidc", HTTPStatus: http.StatusFound, Summary: u.Handle + " signed in via OIDC",
+		Metadata: map[string]any{"mobile": false},
+	})
 
 	next := st.Next
 	if next == "" {

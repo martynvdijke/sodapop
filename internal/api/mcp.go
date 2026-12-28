@@ -16,6 +16,7 @@ import (
 
 	"sodapop/ent"
 	"sodapop/ent/user"
+	"sodapop/internal/audit"
 	"sodapop/internal/auth"
 	"sodapop/internal/catalog"
 	"sodapop/internal/checkins"
@@ -107,6 +108,7 @@ func (s *Server) mcp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	audit.SetActor(r.Context(), "user", principal.User.ID, principal.User.Handle, string(principal.User.Role), "bearer")
 	body, err := io.ReadAll(io.LimitReader(r.Body, mcpMaxRequestBody+1))
 	if err != nil {
 		mcpRPCErrorResponse(w, http.StatusBadRequest, -32700, "failed to read request body")

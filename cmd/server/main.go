@@ -15,6 +15,7 @@ import (
 	"sodapop/internal/account"
 	"sodapop/internal/ai"
 	"sodapop/internal/api"
+	"sodapop/internal/audit"
 	"sodapop/internal/auth"
 	"sodapop/internal/backup"
 	"sodapop/internal/badges"
@@ -257,6 +258,7 @@ func run() error {
 		ShareLinks: sharelinks.New(database.SQL),
 		Pairings:   pairingSvc,
 		Nearby:     geocode.New(cfg.NearbyGeocoderEnabled, cfg.NearbyGeocoderURL, cfg.NearbyGeocoderUserAgent, cfg.NearbyGeocoderTimeout),
+		Audit:      audit.New(database, log),
 	}
 	apiSrv := &api.Server{
 		Cfg: cfg, Auth: authSvc, Catalog: catalogSvc, Checkins: checkinSvc,
@@ -268,6 +270,7 @@ func run() error {
 		Taste: tasteSvc, Mix: mixSvc, Account: accountSvc,
 		Nearby:   geocode.New(cfg.NearbyGeocoderEnabled, cfg.NearbyGeocoderURL, cfg.NearbyGeocoderUserAgent, cfg.NearbyGeocoderTimeout),
 		Realtime: realtimeBus,
+		Audit:    webSrv.Audit,
 	}
 
 	mux := http.NewServeMux()

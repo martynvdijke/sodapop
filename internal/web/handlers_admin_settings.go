@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 
+	"sodapop/internal/audit"
 	"sodapop/internal/integrations"
 	"sodapop/internal/settings"
 )
@@ -249,6 +250,7 @@ func (s *Server) adminSettingsGeneral(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	s.audit(r, audit.Entry{Action: "admin.settings.general", EntityType: "settings", EntityID: "general", Summary: "admin updated general settings", HTTPStatus: http.StatusSeeOther, Metadata: map[string]any{"changed_fields": []string{"site_name", "base_url"}}})
 	http.Redirect(w, r, "/admin/settings?notice=general_saved", http.StatusSeeOther)
 }
 
@@ -298,6 +300,7 @@ func (s *Server) adminSettingsEmail(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	s.audit(r, audit.Entry{Action: "admin.settings.email", EntityType: "settings", EntityID: "email", Summary: "admin updated email settings", HTTPStatus: http.StatusSeeOther, Metadata: map[string]any{"changed_fields": []string{"smtp_host", "smtp_port", "smtp_username", "smtp_from", "smtp_tls"}, "password_changed": strings.TrimSpace(r.FormValue("smtp_password")) != ""}})
 	http.Redirect(w, r, "/admin/settings?notice=email_saved", http.StatusSeeOther)
 }
 
@@ -353,6 +356,7 @@ func (s *Server) adminSettingsAnalytics(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 	}
+	s.audit(r, audit.Entry{Action: "admin.settings.analytics", EntityType: "settings", EntityID: "analytics", Summary: "admin updated analytics settings", HTTPStatus: http.StatusSeeOther})
 	http.Redirect(w, r, "/admin/settings?notice=analytics_saved", http.StatusSeeOther)
 }
 
@@ -398,6 +402,7 @@ func (s *Server) adminSettingsPush(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	s.audit(r, audit.Entry{Action: "admin.settings.push", EntityType: "settings", EntityID: "push", Summary: "admin updated push settings", HTTPStatus: http.StatusSeeOther})
 	http.Redirect(w, r, "/admin/settings?notice=push_saved", http.StatusSeeOther)
 }
 
@@ -440,6 +445,7 @@ func (s *Server) adminSettingsFCM(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	s.audit(r, audit.Entry{Action: "admin.settings.fcm", EntityType: "settings", EntityID: "fcm", Summary: "admin updated fcm settings", HTTPStatus: http.StatusSeeOther})
 	http.Redirect(w, r, "/admin/settings?notice=fcm_saved", http.StatusSeeOther)
 }
 
@@ -477,6 +483,7 @@ func (s *Server) adminSettingsFCMTest(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	s.audit(r, audit.Entry{Action: "admin.settings.fcm_test", EntityType: "settings", EntityID: "fcm_test", Summary: "admin updated fcm_test settings", HTTPStatus: http.StatusSeeOther})
 	http.Redirect(w, r, "/admin/settings?notice=fcm_test_sent", http.StatusSeeOther)
 }
 
@@ -505,6 +512,7 @@ func (s *Server) adminSettingsAccess(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	s.audit(r, audit.Entry{Action: "admin.settings.access", EntityType: "settings", EntityID: "access", Summary: "admin updated access settings", HTTPStatus: http.StatusSeeOther})
 	http.Redirect(w, r, "/admin/settings?notice=access_saved", http.StatusSeeOther)
 }
 
@@ -525,6 +533,7 @@ func (s *Server) adminSettingsAI(w http.ResponseWriter, r *http.Request) {
 		s.renderAdminSettings(w, r, http.StatusBadRequest, err.Error(), "")
 		return
 	}
+	s.audit(r, audit.Entry{Action: "admin.settings.ai", EntityType: "settings", EntityID: "ai", Summary: "admin updated ai settings", HTTPStatus: http.StatusSeeOther})
 	http.Redirect(w, r, "/admin/settings?notice=ai_saved", http.StatusSeeOther)
 }
 
@@ -553,6 +562,7 @@ func (s *Server) adminSettingsObservability(w http.ResponseWriter, r *http.Reque
 			return
 		}
 	}
+	s.audit(r, audit.Entry{Action: "admin.settings.observability", EntityType: "settings", EntityID: "observability", Summary: "admin updated observability settings", HTTPStatus: http.StatusSeeOther})
 	http.Redirect(w, r, "/admin/settings?notice=otel_saved", http.StatusSeeOther)
 }
 

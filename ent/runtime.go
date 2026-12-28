@@ -9,6 +9,7 @@ import (
 	"sodapop/ent/aiendpoint"
 	"sodapop/ent/apitoken"
 	"sodapop/ent/appsetting"
+	"sodapop/ent/auditlog"
 	"sodapop/ent/badge"
 	"sodapop/ent/block"
 	"sodapop/ent/brand"
@@ -203,6 +204,68 @@ func init() {
 	appsettingDescUpdatedAt := appsettingFields[2].Descriptor()
 	// appsetting.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	appsetting.DefaultUpdatedAt = appsettingDescUpdatedAt.Default.(func() string)
+	auditlogFields := schema.AuditLog{}.Fields()
+	_ = auditlogFields
+	// auditlogDescCreatedAt is the schema descriptor for created_at field.
+	auditlogDescCreatedAt := auditlogFields[1].Descriptor()
+	// auditlog.DefaultCreatedAt holds the default value on creation for the created_at field.
+	auditlog.DefaultCreatedAt = auditlogDescCreatedAt.Default.(func() string)
+	// auditlogDescActorType is the schema descriptor for actor_type field.
+	auditlogDescActorType := auditlogFields[2].Descriptor()
+	// auditlog.DefaultActorType holds the default value on creation for the actor_type field.
+	auditlog.DefaultActorType = auditlogDescActorType.Default.(string)
+	// auditlogDescActorID is the schema descriptor for actor_id field.
+	auditlogDescActorID := auditlogFields[3].Descriptor()
+	// auditlog.DefaultActorID holds the default value on creation for the actor_id field.
+	auditlog.DefaultActorID = auditlogDescActorID.Default.(string)
+	// auditlogDescActorUsername is the schema descriptor for actor_username field.
+	auditlogDescActorUsername := auditlogFields[4].Descriptor()
+	// auditlog.DefaultActorUsername holds the default value on creation for the actor_username field.
+	auditlog.DefaultActorUsername = auditlogDescActorUsername.Default.(string)
+	// auditlogDescActorRole is the schema descriptor for actor_role field.
+	auditlogDescActorRole := auditlogFields[5].Descriptor()
+	// auditlog.DefaultActorRole holds the default value on creation for the actor_role field.
+	auditlog.DefaultActorRole = auditlogDescActorRole.Default.(string)
+	// auditlogDescAuthMethod is the schema descriptor for auth_method field.
+	auditlogDescAuthMethod := auditlogFields[6].Descriptor()
+	// auditlog.DefaultAuthMethod holds the default value on creation for the auth_method field.
+	auditlog.DefaultAuthMethod = auditlogDescAuthMethod.Default.(string)
+	// auditlogDescIP is the schema descriptor for ip field.
+	auditlogDescIP := auditlogFields[7].Descriptor()
+	// auditlog.DefaultIP holds the default value on creation for the ip field.
+	auditlog.DefaultIP = auditlogDescIP.Default.(string)
+	// auditlogDescUserAgent is the schema descriptor for user_agent field.
+	auditlogDescUserAgent := auditlogFields[8].Descriptor()
+	// auditlog.DefaultUserAgent holds the default value on creation for the user_agent field.
+	auditlog.DefaultUserAgent = auditlogDescUserAgent.Default.(string)
+	// auditlogDescAction is the schema descriptor for action field.
+	auditlogDescAction := auditlogFields[9].Descriptor()
+	// auditlog.ActionValidator is a validator for the "action" field. It is called by the builders before save.
+	auditlog.ActionValidator = auditlogDescAction.Validators[0].(func(string) error)
+	// auditlogDescEntityType is the schema descriptor for entity_type field.
+	auditlogDescEntityType := auditlogFields[10].Descriptor()
+	// auditlog.DefaultEntityType holds the default value on creation for the entity_type field.
+	auditlog.DefaultEntityType = auditlogDescEntityType.Default.(string)
+	// auditlogDescEntityID is the schema descriptor for entity_id field.
+	auditlogDescEntityID := auditlogFields[11].Descriptor()
+	// auditlog.DefaultEntityID holds the default value on creation for the entity_id field.
+	auditlog.DefaultEntityID = auditlogDescEntityID.Default.(string)
+	// auditlogDescSummary is the schema descriptor for summary field.
+	auditlogDescSummary := auditlogFields[12].Descriptor()
+	// auditlog.DefaultSummary holds the default value on creation for the summary field.
+	auditlog.DefaultSummary = auditlogDescSummary.Default.(string)
+	// auditlogDescMetadata is the schema descriptor for metadata field.
+	auditlogDescMetadata := auditlogFields[13].Descriptor()
+	// auditlog.DefaultMetadata holds the default value on creation for the metadata field.
+	auditlog.DefaultMetadata = auditlogDescMetadata.Default.(string)
+	// auditlogDescOutcome is the schema descriptor for outcome field.
+	auditlogDescOutcome := auditlogFields[14].Descriptor()
+	// auditlog.DefaultOutcome holds the default value on creation for the outcome field.
+	auditlog.DefaultOutcome = auditlogDescOutcome.Default.(string)
+	// auditlogDescHTTPStatus is the schema descriptor for http_status field.
+	auditlogDescHTTPStatus := auditlogFields[15].Descriptor()
+	// auditlog.DefaultHTTPStatus holds the default value on creation for the http_status field.
+	auditlog.DefaultHTTPStatus = auditlogDescHTTPStatus.Default.(int)
 	badgeFields := schema.Badge{}.Fields()
 	_ = badgeFields
 	// badgeDescSlug is the schema descriptor for slug field.

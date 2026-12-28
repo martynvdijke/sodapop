@@ -12,6 +12,7 @@ import (
 	"sodapop/internal/account"
 	"sodapop/internal/ai"
 	"sodapop/internal/analytics"
+	"sodapop/internal/audit"
 	"sodapop/internal/auth"
 	"sodapop/internal/backup"
 	"sodapop/internal/badges"
@@ -81,6 +82,22 @@ type Server struct {
 	// Realtime carries notification writes to the SSE stream. It is optional:
 	// when nil the stream falls back to its reconciliation tick.
 	Realtime *realtime.Bus
+	// Audit is the append-only account/operation audit writer. When nil it is
+	// derived from DB and Log, so tests and alternate wiring still record.
+	Audit *audit.Writer
+}
+
+// auditor returns the configured audit writer or one backed by the server DB.
+func (s *Server) auditor() *audit.Writer {
+	if s != nil && s.Audit != nil {
+		return s.Audit
+	}
+	var database *db.DB
+	var log *slog.Logger
+	if s != nil {
+		database, log = s.DB, s.Log
+	}
+	return audit.New(database, log)
 }
 
 // Register wires HTML routes and the OIDC redirect endpoints.
@@ -244,6 +261,7 @@ func (s *Server) Register(mux *http.ServeMux) {
 
 	mux.HandleFunc("GET /admin", s.requireAdmin(s.adminPage))
 	mux.HandleFunc("GET /admin/activity", s.requireAdmin(s.adminActivityPage))
+	mux.HandleFunc("GET /admin/audit", s.requireAdminStrict(s.adminAuditPage))
 	mux.HandleFunc("GET /admin/settings", s.requireAdminStrict(s.adminSettingsPage))
 	mux.HandleFunc("POST /admin/settings/general", s.requireAdminStrict(s.adminSettingsGeneral))
 	mux.HandleFunc("POST /admin/settings/email", s.requireAdminStrict(s.adminSettingsEmail))
@@ -292,6 +310,17 @@ func (s *Server) Middleware(next http.Handler) http.Handler {
 			ctx = context.WithValue(ctx, userKey{}, u)
 			ctx = context.WithValue(ctx, sessionKey{}, sess)
 		}
+		// Request audit context: actor from the resolved session, IP via the
+		// trusted-proxy-aware helper, UA truncated.
+		areq := audit.NewRequest(r, s.Cfg.TrustedProxies)
+		if u := UserFromContext(r.WithContext(ctx)); u != nil {
+			areq.ActorType = "user"
+			areq.ActorID = u.ID
+			areq.ActorUsername = u.Handle
+			areq.ActorRole = string(u.Role)
+			areq.AuthMethod = "session"
+		}
+		ctx = audit.WithRequest(ctx, areq)
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
@@ -309,8 +338,47 @@ func (s *Server) Middleware(next http.Handler) http.Handler {
 		if !indexablePath(r.URL.Path) {
 			w.Header().Set("X-Robots-Tag", "noindex, nofollow")
 		}
-		next.ServeHTTP(w, r.WithContext(ctx))
+		r = r.WithContext(ctx)
+		if !audit.IsMutatingRequest(r) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		// Mutating request fallback: after the response, record a generic row
+		// unless an explicit handler audit already marked the request audited.
+		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+		next.ServeHTTP(rec, r)
+		areq = audit.RequestFromContext(r.Context())
+		if areq != nil && areq.Audited {
+			return
+		}
+		route := r.Pattern
+		if route == "" {
+			route = r.URL.Path
+		}
+		s.auditor().Record(r.Context(), audit.FallbackEntry(r, route, rec.status))
 	}))
+}
+
+// statusRecorder captures the response status for the audit fallback.
+type statusRecorder struct {
+	http.ResponseWriter
+	status      int
+	wroteHeader bool
+}
+
+func (w *statusRecorder) WriteHeader(code int) {
+	if !w.wroteHeader {
+		w.status = code
+		w.wroteHeader = true
+	}
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w *statusRecorder) Write(b []byte) (int, error) {
+	if !w.wroteHeader {
+		w.wroteHeader = true
+	}
+	return w.ResponseWriter.Write(b)
 }
 
 // indexablePath reports whether a route may be indexed. Public catalog pages and

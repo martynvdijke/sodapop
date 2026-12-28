@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 
+	"sodapop/internal/audit"
 	"sodapop/internal/auth"
 	"sodapop/internal/checkins"
 	"sodapop/internal/saves"
@@ -12,24 +13,28 @@ import (
 // bookmarkCheckin saves a visible check-in for the token holder. The name is
 // distinct from saveCheckin, which writes a check-in from the create form.
 func (s *Server) bookmarkCheckin(w http.ResponseWriter, r *http.Request, tok *auth.APIToken) error {
-	if err := s.Saves.Save(r.Context(), tok.User.ID, r.PathValue("id")); err != nil {
+	id := r.PathValue("id")
+	if err := s.Saves.Save(r.Context(), tok.User.ID, id); err != nil {
 		if errors.Is(err, saves.ErrInvalid) {
 			return bad("invalid check-in")
 		}
 		return err
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "checkin.save", EntityType: "checkin", EntityID: id, HTTPStatus: http.StatusNoContent, Summary: tok.User.Handle + " saved check-in #" + id})
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }
 
 // unbookmarkCheckin removes a save. Removing an absent save succeeds.
 func (s *Server) unbookmarkCheckin(w http.ResponseWriter, r *http.Request, tok *auth.APIToken) error {
-	if err := s.Saves.Unsave(r.Context(), tok.User.ID, r.PathValue("id")); err != nil {
+	id := r.PathValue("id")
+	if err := s.Saves.Unsave(r.Context(), tok.User.ID, id); err != nil {
 		if errors.Is(err, saves.ErrInvalid) {
 			return bad("invalid check-in")
 		}
 		return err
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "checkin.unsave", EntityType: "checkin", EntityID: id, HTTPStatus: http.StatusNoContent, Summary: tok.User.Handle + " unsaved check-in #" + id})
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }

@@ -15,6 +15,7 @@ import (
 
 	"sodapop/ent"
 	"sodapop/ent/follow"
+	"sodapop/internal/audit"
 	"sodapop/internal/auth"
 	"sodapop/internal/catalog"
 	"sodapop/internal/checkins"
@@ -386,10 +387,13 @@ func (s *Server) createDrink(w http.ResponseWriter, r *http.Request, tok *auth.A
 	}
 	status := http.StatusOK
 	msg := "existing equivalent drink returned"
+	action := "drink.match_existing"
 	if created {
 		status = http.StatusCreated
 		msg = "provisional drink created"
+		action = "drink.create"
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: action, EntityType: "drink", EntityID: strconv.Itoa(d.ID), HTTPStatus: status, Summary: tok.User.Handle + " added soda " + d.Name + " (#" + strconv.Itoa(d.ID) + ")", Metadata: map[string]any{"slug": d.Slug, "name": d.Name, "brand": in.Brand, "created": created}})
 	writeJSON(w, status, map[string]any{"data": map[string]any{
 		"id": d.ID, "slug": d.Slug, "name": d.Name, "status": d.Status,
 		"beverage_type": d.BeverageType, "abv_percent": d.AbvPercent, "message": msg,
@@ -585,9 +589,19 @@ func (s *Server) saveCheckin(w http.ResponseWriter, r *http.Request, tok *auth.A
 		// upload is unreachable.
 		s.discardCheckinMedia(r.Context(), stored)
 	}
+	meta := map[string]any{"drink_id": in.DrinkID, "visibility": c.Visibility, "at_home": in.AtHome, "has_photo": photoMediaID != "", "tagged_friends": len(in.FriendIDs), "created": created}
+	if c.Rating != nil {
+		meta["rating"] = *c.Rating
+	}
+	if c.VenueID != nil {
+		meta["venue_id"] = *c.VenueID
+	}
 	status := http.StatusOK
 	if created {
 		status = http.StatusCreated
+	}
+	s.auditAPI(r, tok, audit.Entry{Action: "checkin.create", EntityType: "checkin", EntityID: c.ID, Summary: tok.User.Handle + " logged check-in #" + c.ID + " for drink #" + strconv.Itoa(in.DrinkID), HTTPStatus: status, Metadata: meta})
+	if created {
 		w.Header().Set("Location", "/api/v1/checkins/"+c.ID)
 		if s.Badges != nil {
 			if earned, err := s.Badges.Evaluate(r.Context(), tok.User.ID); err == nil {
@@ -660,25 +674,31 @@ func writeCheckinMediaError(w http.ResponseWriter, err error) bool {
 }
 
 func (s *Server) deleteCheckin(w http.ResponseWriter, r *http.Request, tok *auth.APIToken) error {
-	if err := s.Checkins.Delete(r.Context(), tok.User.ID, r.PathValue("id")); err != nil {
+	id := r.PathValue("id")
+	if err := s.Checkins.Delete(r.Context(), tok.User.ID, id); err != nil {
 		return err
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "checkin.delete", EntityType: "checkin", EntityID: id, HTTPStatus: http.StatusNoContent, Summary: tok.User.Handle + " deleted check-in #" + id})
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }
 
 func (s *Server) toast(w http.ResponseWriter, r *http.Request, tok *auth.APIToken) error {
-	if err := s.Social.Toast(r.Context(), tok.User.ID, r.PathValue("id")); err != nil {
+	id := r.PathValue("id")
+	if err := s.Social.Toast(r.Context(), tok.User.ID, id); err != nil {
 		return err
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "checkin.toast", EntityType: "checkin", EntityID: id, HTTPStatus: http.StatusOK, Summary: tok.User.Handle + " toasted check-in #" + id})
 	writeJSON(w, http.StatusOK, map[string]any{"data": map[string]any{"toasted": true}})
 	return nil
 }
 
 func (s *Server) untoast(w http.ResponseWriter, r *http.Request, tok *auth.APIToken) error {
-	if err := s.Social.Untoast(r.Context(), tok.User.ID, r.PathValue("id")); err != nil {
+	id := r.PathValue("id")
+	if err := s.Social.Untoast(r.Context(), tok.User.ID, id); err != nil {
 		return err
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "checkin.untoast", EntityType: "checkin", EntityID: id, HTTPStatus: http.StatusOK, Summary: tok.User.Handle + " removed toast from check-in #" + id})
 	writeJSON(w, http.StatusOK, map[string]any{"data": map[string]any{"toasted": false}})
 	return nil
 }
@@ -935,6 +955,7 @@ func (s *Server) createVenue(w http.ResponseWriter, r *http.Request, tok *auth.A
 		if err != nil {
 			return err
 		}
+		s.auditAPI(r, tok, audit.Entry{Action: "venue.create", EntityType: "venue", EntityID: strconv.Itoa(id), HTTPStatus: http.StatusOK, Summary: tok.User.Handle + " promoted nearby venue " + in.Name + " (#" + strconv.Itoa(id) + ")", Metadata: map[string]any{"name": in.Name, "promoted": true}})
 		writeJSON(w, http.StatusOK, map[string]any{"data": map[string]any{"id": id, "name": in.Name, "created": false, "promoted": true}})
 		return nil
 	}
@@ -949,6 +970,7 @@ func (s *Server) createVenue(w http.ResponseWriter, r *http.Request, tok *auth.A
 	if created {
 		status = http.StatusCreated
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "venue.create", EntityType: "venue", EntityID: strconv.Itoa(v.ID), HTTPStatus: status, Summary: tok.User.Handle + " added venue " + v.Name + " (#" + strconv.Itoa(v.ID) + ")", Metadata: map[string]any{"name": v.Name, "city": v.City, "created": created}})
 	writeJSON(w, status, map[string]any{"data": map[string]any{"id": v.ID, "slug": v.Slug, "name": v.Name, "created": created}})
 	return nil
 }
@@ -961,6 +983,7 @@ func (s *Server) saveVenue(w http.ResponseWriter, r *http.Request, tok *auth.API
 	if err := s.Venues.Save(r.Context(), tok.User.ID, id); err != nil {
 		return err
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "venue.save", EntityType: "venue", EntityID: strconv.Itoa(id), HTTPStatus: http.StatusOK, Summary: tok.User.Handle + " saved venue #" + strconv.Itoa(id)})
 	writeJSON(w, http.StatusOK, map[string]any{"data": map[string]any{"saved": true}})
 	return nil
 }

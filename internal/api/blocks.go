@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 
+	"sodapop/internal/audit"
 	"sodapop/internal/auth"
 	"sodapop/internal/checkins"
 	"sodapop/internal/social"
@@ -25,6 +26,7 @@ func (s *Server) blockUser(w http.ResponseWriter, r *http.Request, tok *auth.API
 		}
 		return err
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "user.block", EntityType: "user", EntityID: handle, HTTPStatus: http.StatusOK, Summary: tok.User.Handle + " blocked @" + handle})
 	writeJSON(w, http.StatusOK, map[string]any{"data": map[string]any{"blocked": true}})
 	return nil
 }
@@ -39,6 +41,7 @@ func (s *Server) unblockUser(w http.ResponseWriter, r *http.Request, tok *auth.A
 	if err := s.Social.Unblock(r.Context(), tok.User.ID, handle); err != nil {
 		return err
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "user.unblock", EntityType: "user", EntityID: handle, HTTPStatus: http.StatusOK, Summary: tok.User.Handle + " unblocked @" + handle})
 	writeJSON(w, http.StatusOK, map[string]any{"data": map[string]any{"blocked": false}})
 	return nil
 }

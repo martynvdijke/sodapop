@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"sodapop/ent"
+	"sodapop/internal/audit"
 	"sodapop/internal/checkins"
 	"sodapop/internal/integrations"
 )
@@ -20,11 +21,16 @@ func (s *Server) haTokenCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u := UserFromContext(r)
-	raw, _, err := s.Integrations.CreateInboundToken(r.Context(), u.ID, r.FormValue("label"))
+	raw, tokRow, err := s.Integrations.CreateInboundToken(r.Context(), u.ID, r.FormValue("label"))
 	if err != nil {
 		http.Error(w, "could not create token", http.StatusBadRequest)
 		return
 	}
+	tokID := ""
+	if tokRow != nil {
+		tokID = tokRow.ID
+	}
+	s.audit(r, audit.Entry{Action: "auth.inbound_token.create", EntityType: "inbound_token", EntityID: tokID, Summary: u.Handle + " created Home Assistant inbound token", HTTPStatus: http.StatusFound, Metadata: map[string]any{"label": r.FormValue("label")}})
 	// The plaintext is shown once on the next page load and never stored.
 	http.SetCookie(w, &http.Cookie{
 		Name:     "sd_ha_token",
@@ -48,6 +54,7 @@ func (s *Server) haTokenRevoke(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "token not found", http.StatusNotFound)
 		return
 	}
+	s.audit(r, audit.Entry{Action: "auth.inbound_token.revoke", EntityType: "inbound_token", EntityID: r.PathValue("id"), Summary: u.Handle + " revoked Home Assistant inbound token", HTTPStatus: http.StatusFound})
 	http.Redirect(w, r, "/integrations#home-assistant", http.StatusFound)
 }
 
@@ -81,6 +88,7 @@ func (s *Server) haInbound(w http.ResponseWriter, r *http.Request) {
 	}
 	tok, err := s.Integrations.AuthenticateInbound(r.Context(), token)
 	if err != nil {
+		s.audit(r, audit.Entry{Action: "hook.ha.inbound.failure", EntityType: "inbound_token", ActorType: "system", AuthMethod: "webhook", Outcome: "denied", HTTPStatus: http.StatusUnauthorized, Summary: "Home Assistant webhook rejected"})
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
 		return
 	}
@@ -169,6 +177,7 @@ func (s *Server) haInbound(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
+	s.audit(r, audit.Entry{Action: "checkin.create", EntityType: "checkin", EntityID: c.ID, ActorType: "system", ActorID: owner.ID, ActorUsername: owner.Handle + " (home_assistant)", AuthMethod: "webhook", HTTPStatus: http.StatusOK, Summary: "Home Assistant logged check-in #" + c.ID + " for " + owner.Handle, Metadata: map[string]any{"drink_id": drinkRow.ID, "provider": "home_assistant", "created": created}})
 	status := http.StatusCreated
 	if !created {
 		status = http.StatusOK

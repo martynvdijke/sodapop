@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"sodapop/internal/account"
+	"sodapop/internal/audit"
 	"sodapop/internal/auth"
 )
 
@@ -43,6 +44,7 @@ func (s *Server) meDelete(w http.ResponseWriter, r *http.Request, tok *auth.APIT
 	if err := s.Account.Delete(r.Context(), tok.User.ID); err != nil {
 		return err
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "account.delete", EntityType: "user", EntityID: tok.User.ID, HTTPStatus: http.StatusNoContent, Summary: tok.User.Handle + " deleted their account"})
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }

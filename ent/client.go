@@ -17,6 +17,7 @@ import (
 	"sodapop/ent/aiendpoint"
 	"sodapop/ent/apitoken"
 	"sodapop/ent/appsetting"
+	"sodapop/ent/auditlog"
 	"sodapop/ent/badge"
 	"sodapop/ent/block"
 	"sodapop/ent/brand"
@@ -88,6 +89,8 @@ type Client struct {
 	AdminNote *AdminNoteClient
 	// AppSetting is the client for interacting with the AppSetting builders.
 	AppSetting *AppSettingClient
+	// AuditLog is the client for interacting with the AuditLog builders.
+	AuditLog *AuditLogClient
 	// Badge is the client for interacting with the Badge builders.
 	Badge *BadgeClient
 	// Block is the client for interacting with the Block builders.
@@ -199,6 +202,7 @@ func (c *Client) init() {
 	c.Activity = NewActivityClient(c.config)
 	c.AdminNote = NewAdminNoteClient(c.config)
 	c.AppSetting = NewAppSettingClient(c.config)
+	c.AuditLog = NewAuditLogClient(c.config)
 	c.Badge = NewBadgeClient(c.config)
 	c.Block = NewBlockClient(c.config)
 	c.Brand = NewBrandClient(c.config)
@@ -344,6 +348,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Activity:               NewActivityClient(cfg),
 		AdminNote:              NewAdminNoteClient(cfg),
 		AppSetting:             NewAppSettingClient(cfg),
+		AuditLog:               NewAuditLogClient(cfg),
 		Badge:                  NewBadgeClient(cfg),
 		Block:                  NewBlockClient(cfg),
 		Brand:                  NewBrandClient(cfg),
@@ -416,6 +421,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Activity:               NewActivityClient(cfg),
 		AdminNote:              NewAdminNoteClient(cfg),
 		AppSetting:             NewAppSettingClient(cfg),
+		AuditLog:               NewAuditLogClient(cfg),
 		Badge:                  NewBadgeClient(cfg),
 		Block:                  NewBlockClient(cfg),
 		Brand:                  NewBrandClient(cfg),
@@ -493,13 +499,13 @@ func (c *Client) Close() error {
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.AIDraftSession, c.AIEndpoint, c.APIToken, c.Activity, c.AdminNote,
-		c.AppSetting, c.Badge, c.Block, c.Brand, c.CatalogRevision, c.Checkin,
-		c.CheckinLike, c.CheckinSave, c.CheckinTag, c.Comment, c.DeliveryOutbox,
-		c.Drink, c.DrinkAlias, c.DrinkBarcode, c.DrinkFlavour, c.DrinkImage,
-		c.EmailOutbox, c.EmailVerificationToken, c.Flavour, c.Follow, c.Friendship,
-		c.InboundToken, c.Integration, c.List, c.ListItem, c.LoginAttempt, c.Media,
-		c.Notification, c.OffProduct, c.PasswordResetToken, c.PushDevice,
-		c.PushSubscription, c.Report, c.RuntimeSetting, c.SavedSearch,
+		c.AppSetting, c.AuditLog, c.Badge, c.Block, c.Brand, c.CatalogRevision,
+		c.Checkin, c.CheckinLike, c.CheckinSave, c.CheckinTag, c.Comment,
+		c.DeliveryOutbox, c.Drink, c.DrinkAlias, c.DrinkBarcode, c.DrinkFlavour,
+		c.DrinkImage, c.EmailOutbox, c.EmailVerificationToken, c.Flavour, c.Follow,
+		c.Friendship, c.InboundToken, c.Integration, c.List, c.ListItem,
+		c.LoginAttempt, c.Media, c.Notification, c.OffProduct, c.PasswordResetToken,
+		c.PushDevice, c.PushSubscription, c.Report, c.RuntimeSetting, c.SavedSearch,
 		c.SchedulerState, c.Session, c.Style, c.User, c.UserBadge, c.UserIdentity,
 		c.UserSetting, c.Venue, c.VenueDrink, c.VenueMedia, c.VenueName, c.VenueSave,
 		c.VenueStockReport,
@@ -513,13 +519,13 @@ func (c *Client) Use(hooks ...Hook) {
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.AIDraftSession, c.AIEndpoint, c.APIToken, c.Activity, c.AdminNote,
-		c.AppSetting, c.Badge, c.Block, c.Brand, c.CatalogRevision, c.Checkin,
-		c.CheckinLike, c.CheckinSave, c.CheckinTag, c.Comment, c.DeliveryOutbox,
-		c.Drink, c.DrinkAlias, c.DrinkBarcode, c.DrinkFlavour, c.DrinkImage,
-		c.EmailOutbox, c.EmailVerificationToken, c.Flavour, c.Follow, c.Friendship,
-		c.InboundToken, c.Integration, c.List, c.ListItem, c.LoginAttempt, c.Media,
-		c.Notification, c.OffProduct, c.PasswordResetToken, c.PushDevice,
-		c.PushSubscription, c.Report, c.RuntimeSetting, c.SavedSearch,
+		c.AppSetting, c.AuditLog, c.Badge, c.Block, c.Brand, c.CatalogRevision,
+		c.Checkin, c.CheckinLike, c.CheckinSave, c.CheckinTag, c.Comment,
+		c.DeliveryOutbox, c.Drink, c.DrinkAlias, c.DrinkBarcode, c.DrinkFlavour,
+		c.DrinkImage, c.EmailOutbox, c.EmailVerificationToken, c.Flavour, c.Follow,
+		c.Friendship, c.InboundToken, c.Integration, c.List, c.ListItem,
+		c.LoginAttempt, c.Media, c.Notification, c.OffProduct, c.PasswordResetToken,
+		c.PushDevice, c.PushSubscription, c.Report, c.RuntimeSetting, c.SavedSearch,
 		c.SchedulerState, c.Session, c.Style, c.User, c.UserBadge, c.UserIdentity,
 		c.UserSetting, c.Venue, c.VenueDrink, c.VenueMedia, c.VenueName, c.VenueSave,
 		c.VenueStockReport,
@@ -543,6 +549,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.AdminNote.mutate(ctx, m)
 	case *AppSettingMutation:
 		return c.AppSetting.mutate(ctx, m)
+	case *AuditLogMutation:
+		return c.AuditLog.mutate(ctx, m)
 	case *BadgeMutation:
 		return c.Badge.mutate(ctx, m)
 	case *BlockMutation:
@@ -1453,6 +1461,139 @@ func (c *AppSettingClient) mutate(ctx context.Context, m *AppSettingMutation) (V
 		return (&AppSettingDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown AppSetting mutation op: %q", m.Op())
+	}
+}
+
+// AuditLogClient is a client for the AuditLog schema.
+type AuditLogClient struct {
+	config
+}
+
+// NewAuditLogClient returns a client for the AuditLog from the given config.
+func NewAuditLogClient(c config) *AuditLogClient {
+	return &AuditLogClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `auditlog.Hooks(f(g(h())))`.
+func (c *AuditLogClient) Use(hooks ...Hook) {
+	c.hooks.AuditLog = append(c.hooks.AuditLog, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `auditlog.Intercept(f(g(h())))`.
+func (c *AuditLogClient) Intercept(interceptors ...Interceptor) {
+	c.inters.AuditLog = append(c.inters.AuditLog, interceptors...)
+}
+
+// Create returns a builder for creating a AuditLog entity.
+func (c *AuditLogClient) Create() *AuditLogCreate {
+	mutation := newAuditLogMutation(c.config, OpCreate)
+	return &AuditLogCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of AuditLog entities.
+func (c *AuditLogClient) CreateBulk(builders ...*AuditLogCreate) *AuditLogCreateBulk {
+	return &AuditLogCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *AuditLogClient) MapCreateBulk(slice any, setFunc func(*AuditLogCreate, int)) *AuditLogCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &AuditLogCreateBulk{err: fmt.Errorf("calling to AuditLogClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*AuditLogCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &AuditLogCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for AuditLog.
+func (c *AuditLogClient) Update() *AuditLogUpdate {
+	mutation := newAuditLogMutation(c.config, OpUpdate)
+	return &AuditLogUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *AuditLogClient) UpdateOne(_m *AuditLog) *AuditLogUpdateOne {
+	mutation := newAuditLogMutation(c.config, OpUpdateOne, withAuditLog(_m))
+	return &AuditLogUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *AuditLogClient) UpdateOneID(id int) *AuditLogUpdateOne {
+	mutation := newAuditLogMutation(c.config, OpUpdateOne, withAuditLogID(id))
+	return &AuditLogUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for AuditLog.
+func (c *AuditLogClient) Delete() *AuditLogDelete {
+	mutation := newAuditLogMutation(c.config, OpDelete)
+	return &AuditLogDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *AuditLogClient) DeleteOne(_m *AuditLog) *AuditLogDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *AuditLogClient) DeleteOneID(id int) *AuditLogDeleteOne {
+	builder := c.Delete().Where(auditlog.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &AuditLogDeleteOne{builder}
+}
+
+// Query returns a query builder for AuditLog.
+func (c *AuditLogClient) Query() *AuditLogQuery {
+	return &AuditLogQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeAuditLog},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a AuditLog entity by its id.
+func (c *AuditLogClient) Get(ctx context.Context, id int) (*AuditLog, error) {
+	return c.Query().Where(auditlog.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *AuditLogClient) GetX(ctx context.Context, id int) *AuditLog {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *AuditLogClient) Hooks() []Hook {
+	return c.hooks.AuditLog
+}
+
+// Interceptors returns the client interceptors.
+func (c *AuditLogClient) Interceptors() []Interceptor {
+	return c.inters.AuditLog
+}
+
+func (c *AuditLogClient) mutate(ctx context.Context, m *AuditLogMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&AuditLogCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&AuditLogUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&AuditLogUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&AuditLogDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown AuditLog mutation op: %q", m.Op())
 	}
 }
 
@@ -8238,25 +8379,25 @@ func (c *VenueStockReportClient) mutate(ctx context.Context, m *VenueStockReport
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		AIDraftSession, AIEndpoint, APIToken, Activity, AdminNote, AppSetting, Badge,
-		Block, Brand, CatalogRevision, Checkin, CheckinLike, CheckinSave, CheckinTag,
-		Comment, DeliveryOutbox, Drink, DrinkAlias, DrinkBarcode, DrinkFlavour,
-		DrinkImage, EmailOutbox, EmailVerificationToken, Flavour, Follow, Friendship,
-		InboundToken, Integration, List, ListItem, LoginAttempt, Media, Notification,
-		OffProduct, PasswordResetToken, PushDevice, PushSubscription, Report,
-		RuntimeSetting, SavedSearch, SchedulerState, Session, Style, User, UserBadge,
-		UserIdentity, UserSetting, Venue, VenueDrink, VenueMedia, VenueName, VenueSave,
-		VenueStockReport []ent.Hook
+		AIDraftSession, AIEndpoint, APIToken, Activity, AdminNote, AppSetting, AuditLog,
+		Badge, Block, Brand, CatalogRevision, Checkin, CheckinLike, CheckinSave,
+		CheckinTag, Comment, DeliveryOutbox, Drink, DrinkAlias, DrinkBarcode,
+		DrinkFlavour, DrinkImage, EmailOutbox, EmailVerificationToken, Flavour, Follow,
+		Friendship, InboundToken, Integration, List, ListItem, LoginAttempt, Media,
+		Notification, OffProduct, PasswordResetToken, PushDevice, PushSubscription,
+		Report, RuntimeSetting, SavedSearch, SchedulerState, Session, Style, User,
+		UserBadge, UserIdentity, UserSetting, Venue, VenueDrink, VenueMedia, VenueName,
+		VenueSave, VenueStockReport []ent.Hook
 	}
 	inters struct {
-		AIDraftSession, AIEndpoint, APIToken, Activity, AdminNote, AppSetting, Badge,
-		Block, Brand, CatalogRevision, Checkin, CheckinLike, CheckinSave, CheckinTag,
-		Comment, DeliveryOutbox, Drink, DrinkAlias, DrinkBarcode, DrinkFlavour,
-		DrinkImage, EmailOutbox, EmailVerificationToken, Flavour, Follow, Friendship,
-		InboundToken, Integration, List, ListItem, LoginAttempt, Media, Notification,
-		OffProduct, PasswordResetToken, PushDevice, PushSubscription, Report,
-		RuntimeSetting, SavedSearch, SchedulerState, Session, Style, User, UserBadge,
-		UserIdentity, UserSetting, Venue, VenueDrink, VenueMedia, VenueName, VenueSave,
-		VenueStockReport []ent.Interceptor
+		AIDraftSession, AIEndpoint, APIToken, Activity, AdminNote, AppSetting, AuditLog,
+		Badge, Block, Brand, CatalogRevision, Checkin, CheckinLike, CheckinSave,
+		CheckinTag, Comment, DeliveryOutbox, Drink, DrinkAlias, DrinkBarcode,
+		DrinkFlavour, DrinkImage, EmailOutbox, EmailVerificationToken, Flavour, Follow,
+		Friendship, InboundToken, Integration, List, ListItem, LoginAttempt, Media,
+		Notification, OffProduct, PasswordResetToken, PushDevice, PushSubscription,
+		Report, RuntimeSetting, SavedSearch, SchedulerState, Session, Style, User,
+		UserBadge, UserIdentity, UserSetting, Venue, VenueDrink, VenueMedia, VenueName,
+		VenueSave, VenueStockReport []ent.Interceptor
 	}
 )
