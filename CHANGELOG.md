@@ -1,3 +1,10 @@
+# [1.45.0](https://github.com/martynvdijke/sodapop/compare/v1.44.6...v1.45.0) (2026-12-28)
+
+
+### Features
+
+* add account and operation audit logging ([#60](https://github.com/martynvdijke/sodapop/issues/60)) ([0960c12](https://github.com/martynvdijke/sodapop/commit/0960c1226b6d30a83334987ab9ae03a1c241a031))
+
 ## [1.44.6](https://github.com/martynvdijke/sodapop/compare/v1.44.5...v1.44.6) (2026-12-27)
 
 ## [1.44.5](https://github.com/martynvdijke/sodapop/compare/v1.44.4...v1.44.5) (2026-12-26)
