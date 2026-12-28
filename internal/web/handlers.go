@@ -18,6 +18,7 @@ import (
 	"sodapop/ent/list"
 	"sodapop/ent/style"
 	"sodapop/ent/user"
+	"sodapop/internal/audit"
 	"sodapop/internal/auth"
 	"sodapop/internal/catalog"
 	"sodapop/internal/checkins"
@@ -118,12 +119,14 @@ func (s *Server) loginSubmit(w http.ResponseWriter, r *http.Request) {
 	password := r.FormValue("password")
 	key := "login:" + clientIP(r) + "|" + ident
 	if !s.Limiter.Allow(key, 5, 15*time.Minute) {
+		s.audit(r, audit.Entry{Action: "auth.login.failure", EntityType: "user", ActorUsername: ident, AuthMethod: "password", Outcome: "denied", HTTPStatus: http.StatusTooManyRequests, Summary: "login rate limited for " + ident, Metadata: map[string]any{"reason": "rate_limited"}})
 		s.render(w, r, http.StatusTooManyRequests, "login", s.loginData(next, map[string]any{
 			"Error": "Too many attempts. Try again in a few minutes.",
 		}))
 		return
 	}
 	if ident == "" || password == "" {
+		s.audit(r, audit.Entry{Action: "auth.login.failure", EntityType: "user", ActorUsername: ident, AuthMethod: "password", Outcome: "failure", HTTPStatus: http.StatusBadRequest, Summary: "login attempt with missing credentials", Metadata: map[string]any{"reason": "missing_credentials"}})
 		s.render(w, r, http.StatusBadRequest, "login", s.loginData(next, map[string]any{
 			"Error": "Enter your email or handle and password.",
 		}))
@@ -132,6 +135,7 @@ func (s *Server) loginSubmit(w http.ResponseWriter, r *http.Request) {
 	// Durable lockout is checked with the same generic response as a wrong
 	// password, so an attacker cannot tell a locked key from a bad guess.
 	if s.Auth.LoginLocked(r.Context(), ident) {
+		s.audit(r, audit.Entry{Action: "auth.login.failure", EntityType: "user", ActorUsername: ident, AuthMethod: "password", Outcome: "denied", HTTPStatus: http.StatusUnauthorized, Summary: "login attempt for locked account " + ident, Metadata: map[string]any{"reason": "locked"}})
 		s.render(w, r, http.StatusUnauthorized, "login", s.loginData(next, map[string]any{
 			"Error": "That email/handle and password combination did not match.",
 		}))
@@ -142,6 +146,7 @@ func (s *Server) loginSubmit(w http.ResponseWriter, r *http.Request) {
 		Only(r.Context())
 	if err != nil || u.PasswordHash == nil || !auth.CheckPassword(*u.PasswordHash, password) {
 		_ = s.Auth.RecordLoginFailure(r.Context(), ident)
+		s.audit(r, audit.Entry{Action: "auth.login.failure", EntityType: "user", ActorUsername: ident, AuthMethod: "password", Outcome: "failure", HTTPStatus: http.StatusUnauthorized, Summary: "failed password login for " + ident, Metadata: map[string]any{"reason": "invalid_credentials"}})
 		s.render(w, r, http.StatusUnauthorized, "login", s.loginData(next, map[string]any{
 			"Error": "That email/handle and password combination did not match.",
 		}))
@@ -149,6 +154,7 @@ func (s *Server) loginSubmit(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = s.Auth.ClearLoginFailures(r.Context(), ident)
 	if u.Status != "active" {
+		s.audit(r, audit.Entry{Action: "auth.login.failure", EntityType: "user", EntityID: u.ID, ActorUsername: u.Handle, AuthMethod: "password", Outcome: "denied", HTTPStatus: http.StatusForbidden, Summary: "disabled account " + u.Handle + " attempted login", Metadata: map[string]any{"reason": "account_disabled"}})
 		s.render(w, r, http.StatusForbidden, "login", s.loginData(next, map[string]any{
 			"Error": "This account is disabled.",
 		}))
@@ -160,6 +166,7 @@ func (s *Server) loginSubmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.Auth.SetSessionCookie(w, r, res.Token, res.ExpiresAt)
+	s.audit(r, audit.Entry{Action: "auth.login.success", EntityType: "user", EntityID: u.ID, ActorType: "user", ActorID: u.ID, ActorUsername: u.Handle, ActorRole: string(u.Role), AuthMethod: "password", HTTPStatus: http.StatusFound, Summary: u.Handle + " signed in with password"})
 	if !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "//") {
 		next = "/"
 	}
@@ -240,6 +247,7 @@ func (s *Server) registerSubmit(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		if errors.Is(err, auth.ErrRegistrationConflict) {
+			s.audit(r, audit.Entry{Action: "auth.register.failure", EntityType: "user", ActorUsername: handle, AuthMethod: "password", Outcome: "failure", HTTPStatus: http.StatusConflict, Summary: "registration conflict for @" + handle, Metadata: map[string]any{"reason": "conflict"}})
 			renderErr(http.StatusConflict, "That handle or email is already in use.")
 			return
 		}
@@ -259,6 +267,7 @@ func (s *Server) registerSubmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.Auth.SetSessionCookie(w, r, res.Token, res.ExpiresAt)
+	s.audit(r, audit.Entry{Action: "auth.register.success", EntityType: "user", EntityID: u.ID, ActorUsername: u.Handle, ActorRole: string(u.Role), AuthMethod: "password", HTTPStatus: http.StatusCreated, Summary: "registered account @" + u.Handle, Metadata: map[string]any{"handle": u.Handle, "email_verified": u.EmailVerifiedAt != nil}})
 	if u.EmailVerifiedAt != nil {
 		http.Redirect(w, r, "/admin/settings", http.StatusSeeOther)
 		return
@@ -288,6 +297,7 @@ func (s *Server) verify(w http.ResponseWriter, r *http.Request) {
 		Where(emailverificationtoken.TokenHash(auth.HashToken(raw)), emailverificationtoken.UsedAtIsNil()).
 		Only(ctx)
 	if err != nil {
+		s.audit(r, audit.Entry{Action: "auth.email.verify.failure", EntityType: "user", AuthMethod: "session", Outcome: "failure", HTTPStatus: http.StatusBadRequest, Summary: "email verification failed", Metadata: map[string]any{"reason": "invalid_token"}})
 		s.render(w, r, http.StatusBadRequest, "verify", map[string]any{
 			"Title": "Verify your email", "Pending": false, "Error": "This verification link is invalid or has already been used.",
 		})
@@ -306,6 +316,7 @@ func (s *Server) verify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_, _ = row.Update().SetUsedAt(db.Now()).Save(ctx)
+	s.audit(r, audit.Entry{Action: "auth.email.verify.success", EntityType: "user", EntityID: row.UserID, ActorType: "user", ActorID: row.UserID, ActorUsername: row.Email, AuthMethod: "session", HTTPStatus: http.StatusOK, Summary: "email verified for " + row.Email})
 	s.render(w, r, http.StatusOK, "verify", map[string]any{
 		"Title": "Email confirmed", "Pending": false, "Success": true,
 	})
@@ -314,6 +325,9 @@ func (s *Server) verify(w http.ResponseWriter, r *http.Request) {
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 	if !s.csrfOK(w, r) {
 		return
+	}
+	if u := UserFromContext(r); u != nil {
+		s.audit(r, audit.Entry{Action: "auth.logout", EntityType: "user", EntityID: u.ID, ActorUsername: u.Handle, ActorRole: string(u.Role), AuthMethod: "session", HTTPStatus: http.StatusFound, Summary: u.Handle + " signed out"})
 	}
 	s.Auth.DestroySession(r.Context(), r)
 	s.Auth.ClearSessionCookie(w, r)
@@ -498,6 +512,7 @@ func (s *Server) drinkFavourite(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	s.audit(r, audit.Entry{Action: "profile.favourite.set", EntityType: "drink", EntityID: intID(d.Drink.ID), Summary: u.Handle + " pinned " + d.Drink.Name + " as favourite drink", HTTPStatus: http.StatusFound, Metadata: map[string]any{"slug": d.Drink.Slug, "name": d.Drink.Name}})
 	http.Redirect(w, r, "/drinks/"+url.PathEscape(d.Drink.Slug), http.StatusFound)
 }
 
@@ -517,6 +532,7 @@ func (s *Server) drinkUnfavourite(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	s.audit(r, audit.Entry{Action: "profile.favourite.clear", EntityType: "drink", EntityID: intID(d.Drink.ID), Summary: u.Handle + " cleared favourite drink", HTTPStatus: http.StatusFound, Metadata: map[string]any{"slug": d.Drink.Slug}})
 	http.Redirect(w, r, "/drinks/"+url.PathEscape(d.Drink.Slug), http.StatusFound)
 }
 
@@ -674,6 +690,14 @@ func (s *Server) checkinSubmit(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	auditMeta := map[string]any{"drink_id": drinkID, "visibility": c.Visibility, "at_home": atHome, "has_photo": photoID != "", "tagged_friends": len(r.Form["friend_ids"]), "created": created}
+	if rating != nil {
+		auditMeta["rating"] = *rating
+	}
+	if venueID != nil {
+		auditMeta["venue_id"] = *venueID
+	}
+	s.audit(r, audit.Entry{Action: "checkin.create", EntityType: "checkin", EntityID: c.ID, Summary: u.Handle + " logged check-in #" + c.ID + " for drink #" + strconv.Itoa(drinkID), HTTPStatus: http.StatusFound, Metadata: auditMeta})
 	if created {
 		earned, err := s.Badges.Evaluate(r.Context(), u.ID)
 		if err != nil {
@@ -732,6 +756,7 @@ func (s *Server) friendRequest(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	s.audit(r, audit.Entry{Action: "friend.request", EntityType: "user", EntityID: handle, Summary: u.Handle + " requested to be friends with @" + handle, HTTPStatus: http.StatusFound, Metadata: map[string]any{"handle": handle}})
 	http.Redirect(w, r, "/friends", http.StatusFound)
 }
 
@@ -740,10 +765,12 @@ func (s *Server) friendAccept(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u := UserFromContext(r)
-	if err := s.Social.Accept(r.Context(), u.ID, r.PathValue("id")); err != nil {
+	id := r.PathValue("id")
+	if err := s.Social.Accept(r.Context(), u.ID, id); err != nil {
 		http.Error(w, "could not accept request", http.StatusBadRequest)
 		return
 	}
+	s.audit(r, audit.Entry{Action: "friend.accept", EntityType: "friend_request", EntityID: id, Summary: u.Handle + " accepted friend request #" + id, HTTPStatus: http.StatusFound})
 	http.Redirect(w, r, "/friends", http.StatusFound)
 }
 
@@ -752,10 +779,12 @@ func (s *Server) friendRemove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u := UserFromContext(r)
-	if err := s.Social.Remove(r.Context(), u.ID, r.PathValue("id")); err != nil {
+	id := r.PathValue("id")
+	if err := s.Social.Remove(r.Context(), u.ID, id); err != nil {
 		http.Error(w, "could not remove friend", http.StatusBadRequest)
 		return
 	}
+	s.audit(r, audit.Entry{Action: "friend.remove", EntityType: "user", EntityID: id, Summary: u.Handle + " removed friend #" + id, HTTPStatus: http.StatusFound})
 	http.Redirect(w, r, "/friends", http.StatusFound)
 }
 
@@ -784,11 +813,16 @@ func (s *Server) tokensCreate(w http.ResponseWriter, r *http.Request) {
 	if name == "" {
 		name = "Personal token"
 	}
-	raw, _, err := s.Auth.CreateAPIToken(r.Context(), u.ID, name, []string{"read", "write", "feed"})
+	raw, tokRow, err := s.Auth.CreateAPIToken(r.Context(), u.ID, name, []string{"read", "write", "feed"})
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
+	tokID := ""
+	if tokRow != nil {
+		tokID = tokRow.ID
+	}
+	s.audit(r, audit.Entry{Action: "auth.token.create", EntityType: "token", EntityID: tokID, Summary: u.Handle + " created API token " + name, HTTPStatus: http.StatusCreated, Metadata: map[string]any{"name": name, "scopes": []string{"read", "write", "feed"}}})
 	tokens, _ := s.Auth.Client.APIToken.Query().
 		Where(apitoken.UserID(u.ID)).Order(ent.Desc(apitoken.FieldCreatedAt)).All(r.Context())
 	s.render(w, r, http.StatusCreated, "tokens", map[string]any{
@@ -835,6 +869,11 @@ func (s *Server) checkinToast(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	action := "checkin.toast"
+	if r.FormValue("undo") == "1" {
+		action = "checkin.untoast"
+	}
+	s.audit(r, audit.Entry{Action: action, EntityType: "checkin", EntityID: id, Summary: u.Handle + " " + strings.TrimPrefix(action, "checkin.") + "ed check-in " + id, HTTPStatus: http.StatusFound, Metadata: map[string]any{"checkin_id": id}})
 	target := r.Referer()
 	if target == "" {
 		target = "/"
@@ -847,11 +886,13 @@ func (s *Server) untoast(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u := UserFromContext(r)
-	if err := s.Social.Untoast(r.Context(), u.ID, r.PathValue("id")); err != nil &&
+	id := r.PathValue("id")
+	if err := s.Social.Untoast(r.Context(), u.ID, id); err != nil &&
 		!errors.Is(err, social.ErrNotFound) {
 		s.fail(w, r, err)
 		return
 	}
+	s.audit(r, audit.Entry{Action: "checkin.untoast", EntityType: "checkin", EntityID: id, Summary: u.Handle + " removed toast from check-in " + id, HTTPStatus: http.StatusFound, Metadata: map[string]any{"checkin_id": id}})
 	target := r.Referer()
 	if target == "" {
 		target = "/"
@@ -897,6 +938,11 @@ func (s *Server) newDrinkSubmit(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
+	action := "drink.create"
+	if !created {
+		action = "drink.match_existing"
+	}
+	s.audit(r, audit.Entry{Action: action, EntityType: "drink", EntityID: intID(d.ID), Summary: u.Handle + " added soda " + d.Name + " (#" + strconv.Itoa(d.ID) + ")", HTTPStatus: http.StatusFound, Metadata: map[string]any{"slug": d.Slug, "name": d.Name, "brand": r.FormValue("brand"), "created": created}})
 	if !created {
 		// Someone already catalogued this soda; send the contributor there.
 		http.Redirect(w, r, "/drinks/"+d.Slug+"?existing=1", http.StatusFound)

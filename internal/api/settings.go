@@ -10,6 +10,7 @@ import (
 	"sodapop/ent/apitoken"
 	"sodapop/ent/user"
 	"sodapop/ent/usersetting"
+	"sodapop/internal/audit"
 	"sodapop/internal/auth"
 	"sodapop/internal/db"
 )
@@ -204,6 +205,7 @@ func (s *Server) meSettingsPatch(w http.ResponseWriter, r *http.Request, tok *au
 		}
 	}
 
+	s.auditAPI(r, tok, audit.Entry{Action: "settings.update", EntityType: "user", EntityID: tok.User.ID, HTTPStatus: http.StatusOK, Summary: tok.User.Handle + " updated account settings"})
 	data, err := s.settingsPayload(ctx, r, tok.User.ID)
 	if err != nil {
 		return err
@@ -307,13 +309,15 @@ func (s *Server) meSessionsGet(w http.ResponseWriter, r *http.Request, tok *auth
 
 // meSessionsRevoke handles DELETE /api/v1/me/sessions/{id}.
 func (s *Server) meSessionsRevoke(w http.ResponseWriter, r *http.Request, tok *auth.APIToken) error {
-	if err := s.Auth.RevokeSession(r.Context(), tok.User.ID, r.PathValue("id")); err != nil {
+	id := r.PathValue("id")
+	if err := s.Auth.RevokeSession(r.Context(), tok.User.ID, id); err != nil {
 		if errors.Is(err, auth.ErrNotFound) {
 			writeError(w, http.StatusNotFound, "not_found", "not found")
 			return nil
 		}
 		return err
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "auth.session.revoke", EntityType: "session", EntityID: id, HTTPStatus: http.StatusNoContent, Summary: tok.User.Handle + " revoked session " + id})
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }
@@ -324,6 +328,7 @@ func (s *Server) meSessionsRevokeAll(w http.ResponseWriter, r *http.Request, tok
 	if err := s.Auth.RevokeAllSessions(r.Context(), tok.User.ID, ""); err != nil {
 		return err
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "auth.session.revoke_all", EntityType: "user", EntityID: tok.User.ID, HTTPStatus: http.StatusNoContent, Summary: tok.User.Handle + " revoked all sessions"})
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }
@@ -340,9 +345,11 @@ func (s *Server) mePassword(w http.ResponseWriter, r *http.Request, tok *auth.AP
 	err := s.Auth.ChangePassword(r.Context(), tok.User.ID, in.CurrentPassword, in.NewPassword, "")
 	switch {
 	case err == nil:
+		s.auditAPI(r, tok, audit.Entry{Action: "auth.password.change", EntityType: "user", EntityID: tok.User.ID, HTTPStatus: http.StatusNoContent, Summary: tok.User.Handle + " changed password"})
 		w.WriteHeader(http.StatusNoContent)
 		return nil
 	case errors.Is(err, auth.ErrInvalidCredentials):
+		s.auditAPI(r, tok, audit.Entry{Action: "auth.password.change.failure", EntityType: "user", EntityID: tok.User.ID, Outcome: "failure", HTTPStatus: http.StatusBadRequest, Summary: tok.User.Handle + " failed to change password"})
 		writeError(w, http.StatusBadRequest, "invalid_password", "current password is incorrect")
 	case errors.Is(err, auth.ErrWeakPassword):
 		writeError(w, http.StatusBadRequest, "weak_password", "new password must be at least 10 characters")
@@ -399,6 +406,7 @@ func (s *Server) meWishlistAlertsPut(w http.ResponseWriter, r *http.Request, tok
 	if err != nil {
 		return err
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "settings.wishlist_alerts.update", EntityType: "user", EntityID: tok.User.ID, HTTPStatus: http.StatusOK, Summary: tok.User.Handle + " updated wishlist alert settings"})
 	writeJSON(w, http.StatusOK, map[string]any{"data": wishlistAlertsDTO{
 		FriendCheckins: updated.WishlistFriendAlerts,
 		VenueShelf:     updated.WishlistShelfAlerts,

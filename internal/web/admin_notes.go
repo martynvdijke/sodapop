@@ -9,6 +9,7 @@ import (
 	"sodapop/ent/adminnote"
 	"sodapop/ent/user"
 	"sodapop/internal/adminnotes"
+	"sodapop/internal/audit"
 )
 
 // adminReportNoteCreate appends an internal note to a moderation report. Admin
@@ -33,7 +34,8 @@ func (s *Server) adminReportNoteCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u := UserFromContext(r)
-	if _, err := adminnotes.New(s.Auth.Client).Create(ctx, u.ID, "system", id, r.FormValue("body")); err != nil {
+	note, err := adminnotes.New(s.Auth.Client).Create(ctx, u.ID, "system", id, r.FormValue("body"))
+	if err != nil {
 		if errors.Is(err, adminnotes.ErrInvalid) {
 			http.Error(w, "note must be between 1 and 2000 characters", http.StatusBadRequest)
 			return
@@ -41,6 +43,7 @@ func (s *Server) adminReportNoteCreate(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	s.audit(r, audit.Entry{Action: "admin_note.create", EntityType: "admin_note", EntityID: intID(note.ID), Summary: u.Handle + " added an internal note to report #" + strconv.Itoa(id), HTTPStatus: http.StatusFound, Metadata: map[string]any{"report_id": id}})
 	http.Redirect(w, r, "/admin", http.StatusFound)
 }
 
@@ -65,6 +68,7 @@ func (s *Server) adminNoteDelete(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	s.audit(r, audit.Entry{Action: "admin_note.delete", EntityType: "admin_note", EntityID: intID(id), Summary: u.Handle + " deleted internal note #" + strconv.Itoa(id), HTTPStatus: http.StatusFound})
 	http.Redirect(w, r, "/admin", http.StatusFound)
 }
 

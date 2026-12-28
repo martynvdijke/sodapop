@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"sodapop/ent"
+	"sodapop/internal/audit"
 	"sodapop/internal/auth"
 	"sodapop/internal/savedsearch"
 )
@@ -86,6 +87,7 @@ func (s *Server) createSavedSearch(w http.ResponseWriter, r *http.Request, tok *
 	if err != nil {
 		return mapSavedSearchError(w, err)
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "saved_search.create", EntityType: "saved_search", EntityID: row.ID, HTTPStatus: http.StatusCreated, Summary: tok.User.Handle + " saved search \"" + row.Name + "\"", Metadata: map[string]any{"name": row.Name, "query": row.Query}})
 	w.Header().Set("Location", "/api/v1/me/searches/"+row.ID)
 	writeJSON(w, http.StatusCreated, map[string]any{"data": savedSearchDTO(row)})
 	return nil
@@ -94,9 +96,11 @@ func (s *Server) createSavedSearch(w http.ResponseWriter, r *http.Request, tok *
 // deleteSavedSearch removes one of the caller's own searches. Another member's
 // row is a 404 exactly like a missing one.
 func (s *Server) deleteSavedSearch(w http.ResponseWriter, r *http.Request, tok *auth.APIToken) error {
-	if err := savedsearch.New(s.DB, s.Social).Delete(r.Context(), tok.User.ID, r.PathValue("id")); err != nil {
+	id := r.PathValue("id")
+	if err := savedsearch.New(s.DB, s.Social).Delete(r.Context(), tok.User.ID, id); err != nil {
 		return mapSavedSearchError(w, err)
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "saved_search.delete", EntityType: "saved_search", EntityID: id, HTTPStatus: http.StatusNoContent, Summary: tok.User.Handle + " deleted saved search #" + id})
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }

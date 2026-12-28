@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"time"
 
+	"sodapop/internal/audit"
 	"sodapop/internal/auth"
 	"sodapop/internal/checkins"
 )
@@ -57,6 +58,7 @@ func (s *Server) createList(w http.ResponseWriter, r *http.Request, tok *auth.AP
 	if err != nil {
 		return err
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "list.create", EntityType: "list", EntityID: l.ID, HTTPStatus: http.StatusCreated, Summary: tok.User.Handle + " created list \"" + l.Name + "\"", Metadata: map[string]any{"name": l.Name, "visibility": l.Visibility}})
 	writeJSON(w, http.StatusCreated, map[string]any{"data": listSummaryDTO(l)})
 	return nil
 }
@@ -81,6 +83,7 @@ func (s *Server) updateList(w http.ResponseWriter, r *http.Request, tok *auth.AP
 	if err != nil {
 		return err
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "list.update", EntityType: "list", EntityID: l.ID, HTTPStatus: http.StatusOK, Summary: tok.User.Handle + " updated list #" + l.ID})
 	writeJSON(w, http.StatusOK, map[string]any{"data": listSummaryDTO(l)})
 	return nil
 }
@@ -90,9 +93,11 @@ func (s *Server) deleteList(w http.ResponseWriter, r *http.Request, tok *auth.AP
 	if !s.allowListWrite(w, tok) {
 		return nil
 	}
-	if err := s.Checkins.DeleteList(r.Context(), tok.User.ID, r.PathValue("id")); err != nil {
+	id := r.PathValue("id")
+	if err := s.Checkins.DeleteList(r.Context(), tok.User.ID, id); err != nil {
 		return err
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "list.delete", EntityType: "list", EntityID: id, HTTPStatus: http.StatusNoContent, Summary: tok.User.Handle + " deleted list #" + id})
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }
@@ -118,9 +123,13 @@ func (s *Server) addListItem(w http.ResponseWriter, r *http.Request, tok *auth.A
 		return err
 	}
 	status := http.StatusOK
+	action := "list.item.add"
 	if created {
 		status = http.StatusCreated
+	} else {
+		action = "list.item.exists"
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: action, EntityType: "list", EntityID: r.PathValue("id"), HTTPStatus: status, Summary: tok.User.Handle + " added drink " + item.Slug + " to list #" + r.PathValue("id"), Metadata: map[string]any{"drink_id": item.DrinkID, "slug": item.Slug, "name": item.Name, "list_id": r.PathValue("id")}})
 	writeJSON(w, status, map[string]any{"data": listItemDTO(item)})
 	return nil
 }
@@ -138,6 +147,7 @@ func (s *Server) removeListItem(w http.ResponseWriter, r *http.Request, tok *aut
 	if err := s.Checkins.RemoveListItem(r.Context(), tok.User.ID, r.PathValue("id"), drinkID); err != nil {
 		return err
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "list.item.remove", EntityType: "list", EntityID: r.PathValue("id"), HTTPStatus: http.StatusNoContent, Summary: tok.User.Handle + " removed drink #" + strconv.Itoa(drinkID) + " from list #" + r.PathValue("id"), Metadata: map[string]any{"drink_id": drinkID, "list_id": r.PathValue("id")}})
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }

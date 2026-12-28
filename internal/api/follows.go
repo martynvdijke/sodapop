@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 
+	"sodapop/internal/audit"
 	"sodapop/internal/auth"
 	"sodapop/internal/checkins"
 	"sodapop/internal/social"
@@ -25,6 +26,7 @@ func (s *Server) followUser(w http.ResponseWriter, r *http.Request, tok *auth.AP
 		}
 		return err
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "user.follow", EntityType: "user", EntityID: handle, HTTPStatus: http.StatusNoContent, Summary: tok.User.Handle + " followed @" + handle})
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }
@@ -42,6 +44,7 @@ func (s *Server) unfollowUser(w http.ResponseWriter, r *http.Request, tok *auth.
 		}
 		return err
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "user.unfollow", EntityType: "user", EntityID: handle, HTTPStatus: http.StatusNoContent, Summary: tok.User.Handle + " unfollowed @" + handle})
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }

@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"sodapop/internal/audit"
 	"sodapop/internal/auth"
 	"sodapop/internal/catalog"
 )
@@ -105,6 +106,7 @@ func (s *Server) meAvatarPut(w http.ResponseWriter, r *http.Request, tok *auth.A
 		s.discardCheckinMedia(r.Context(), stored)
 		return err
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "profile.avatar.update", EntityType: "media", EntityID: stored.ID, HTTPStatus: http.StatusOK, Summary: tok.User.Handle + " updated avatar"})
 	writeJSON(w, http.StatusOK, map[string]any{"avatar_url": "/api/v1/media/" + stored.ID})
 	return nil
 }
@@ -114,6 +116,7 @@ func (s *Server) meAvatarDelete(w http.ResponseWriter, r *http.Request, tok *aut
 	if err := s.Auth.ClearAvatar(r.Context(), tok.User.ID); err != nil {
 		return err
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "profile.avatar.delete", EntityType: "user", EntityID: tok.User.ID, HTTPStatus: http.StatusNoContent, Summary: tok.User.Handle + " removed avatar"})
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }
@@ -139,6 +142,7 @@ func (s *Server) meFavouriteDrinkPut(w http.ResponseWriter, r *http.Request, tok
 		}
 		return err
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "profile.favourite.set", EntityType: "drink", EntityID: strconv.Itoa(*in.DrinkID), HTTPStatus: http.StatusOK, Summary: tok.User.Handle + " pinned drink #" + strconv.Itoa(*in.DrinkID) + " as favourite", Metadata: map[string]any{"drink_id": *in.DrinkID}})
 	card, err := s.favouriteDrinkCard(r.Context(), in.DrinkID)
 	if err != nil {
 		return err
@@ -152,6 +156,7 @@ func (s *Server) meFavouriteDrinkDelete(w http.ResponseWriter, r *http.Request, 
 	if err := s.Auth.ClearFavouriteDrink(r.Context(), tok.User.ID); err != nil {
 		return err
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "profile.favourite.clear", EntityType: "user", EntityID: tok.User.ID, HTTPStatus: http.StatusNoContent, Summary: tok.User.Handle + " cleared favourite drink"})
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }

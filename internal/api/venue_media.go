@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	"sodapop/internal/audit"
 	"sodapop/internal/auth"
 )
 
@@ -66,6 +67,7 @@ func (s *Server) uploadVenueMedia(w http.ResponseWriter, r *http.Request, tok *a
 	if err != nil {
 		return err
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "venue.media.upload", EntityType: "venue_media", EntityID: row.ID, HTTPStatus: http.StatusCreated, Summary: tok.User.Handle + " uploaded " + string(row.Kind) + " media to venue #" + strconv.Itoa(id), Metadata: map[string]any{"venue_id": id, "kind": string(row.Kind), "label": row.Label, "media_id": row.MediaID}})
 	writeJSON(w, http.StatusCreated, map[string]any{"data": venueMediaDTO(
 		row.ID, row.MediaID, string(row.Kind), row.Label, tok.User.ID,
 		tok.User.Handle, row.CreatedAt, true)})
@@ -78,6 +80,7 @@ func (s *Server) deleteVenueMedia(w http.ResponseWriter, r *http.Request, tok *a
 	if err := s.Venues.RemoveVenueMedia(r.Context(), tok.User.ID, isAdmin(tok), id); err != nil {
 		return err
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "venue.media.delete", EntityType: "venue_media", EntityID: id, HTTPStatus: http.StatusNoContent, Summary: tok.User.Handle + " deleted venue media " + id, Metadata: map[string]any{"moderator": isAdmin(tok)}})
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }
@@ -99,6 +102,7 @@ func (s *Server) venueDelete(w http.ResponseWriter, r *http.Request, tok *auth.A
 		if err := s.Venues.Unsave(r.Context(), tok.User.ID, id); err != nil {
 			return err
 		}
+		s.auditAPI(r, tok, audit.Entry{Action: "venue.unsave", EntityType: "venue", EntityID: strconv.Itoa(id), HTTPStatus: http.StatusOK, Summary: tok.User.Handle + " unsaved venue #" + strconv.Itoa(id)})
 		writeJSON(w, http.StatusOK, map[string]any{"data": map[string]any{"saved": false}})
 		return nil
 	}

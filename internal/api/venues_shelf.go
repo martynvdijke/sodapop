@@ -8,6 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"sodapop/internal/audit"
 	"sodapop/internal/auth"
 	"sodapop/internal/venues"
 )
@@ -105,6 +106,7 @@ func (s *Server) venueShelfPost(w http.ResponseWriter, r *http.Request, tok *aut
 		s.internal(w, errors.New("shelf report produced no entry"))
 		return nil
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "venue.shelf.report", EntityType: "venue", EntityID: strconv.Itoa(id), HTTPStatus: http.StatusCreated, Summary: tok.User.Handle + " reported " + slug + " on the shelf at venue #" + strconv.Itoa(id), Metadata: map[string]any{"venue_id": id, "drink_slug": slug, "price_cents": in.PriceCents, "currency": in.Currency}})
 	writeJSON(w, http.StatusCreated, map[string]any{"data": entry})
 	return nil
 }
@@ -124,6 +126,7 @@ func (s *Server) venueShelfDelete(w http.ResponseWriter, r *http.Request, tok *a
 		writeError(w, http.StatusNotFound, "not_found", "report not found")
 		return nil
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "venue.shelf.retract", EntityType: "venue_shelf_report", EntityID: r.PathValue("report_id"), HTTPStatus: http.StatusNoContent, Summary: tok.User.Handle + " retracted shelf report #" + r.PathValue("report_id"), Metadata: map[string]any{"venue_id": r.PathValue("id")}})
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }

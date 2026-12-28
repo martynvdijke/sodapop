@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"sodapop/internal/audit"
 	"sodapop/internal/saves"
 )
 
@@ -31,6 +32,7 @@ func (s *Server) saveCheckin(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	s.audit(r, audit.Entry{Action: "checkin.save", EntityType: "checkin", EntityID: id, Summary: u.Handle + " saved check-in #" + id, HTTPStatus: http.StatusFound})
 	http.Redirect(w, r, sameOriginBack(r, "/checkins/"+url.PathEscape(id)), http.StatusFound)
 }
 
@@ -40,7 +42,8 @@ func (s *Server) unsaveCheckin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u := UserFromContext(r)
-	if err := s.Saves.Unsave(r.Context(), u.ID, r.PathValue("id")); err != nil {
+	id := r.PathValue("id")
+	if err := s.Saves.Unsave(r.Context(), u.ID, id); err != nil {
 		if errors.Is(err, saves.ErrInvalid) {
 			http.Error(w, "invalid checkin", http.StatusBadRequest)
 			return
@@ -48,6 +51,7 @@ func (s *Server) unsaveCheckin(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	s.audit(r, audit.Entry{Action: "checkin.unsave", EntityType: "checkin", EntityID: id, Summary: u.Handle + " unsaved check-in #" + id, HTTPStatus: http.StatusFound})
 	http.Redirect(w, r, sameOriginBack(r, "/saved"), http.StatusFound)
 }
 

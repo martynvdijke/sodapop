@@ -3,10 +3,12 @@ package api
 import (
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 
 	"sodapop/internal/ai"
+	"sodapop/internal/audit"
 	"sodapop/internal/auth"
 	"sodapop/internal/catalog"
 )
@@ -58,6 +60,7 @@ func (s *Server) aiDraftMessage(w http.ResponseWriter, r *http.Request, tok *aut
 		s.writeAIError(w, err)
 		return nil
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "ai.draft.message", EntityType: "ai_draft", EntityID: r.PathValue("id"), HTTPStatus: http.StatusOK, Summary: tok.User.Handle + " added a message to AI draft #" + r.PathValue("id")})
 	writeAITurn(w, turn)
 	return nil
 }
@@ -86,6 +89,7 @@ func (s *Server) aiDraftRevise(w http.ResponseWriter, r *http.Request, tok *auth
 		s.writeAIError(w, err)
 		return nil
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "ai.draft.revise", EntityType: "ai_draft", EntityID: r.PathValue("id"), HTTPStatus: http.StatusOK, Summary: tok.User.Handle + " revised AI draft #" + r.PathValue("id")})
 	writeAITurn(w, turn)
 	return nil
 }
@@ -99,6 +103,7 @@ func (s *Server) aiDraftCommit(w http.ResponseWriter, r *http.Request, tok *auth
 		s.writeAIError(w, err)
 		return nil
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "ai.draft.commit", EntityType: "drink", EntityID: strconv.Itoa(drink.ID), HTTPStatus: http.StatusOK, Summary: tok.User.Handle + " committed AI draft #" + r.PathValue("id") + " as drink #" + strconv.Itoa(drink.ID), Metadata: map[string]any{"slug": drink.Slug, "name": drink.Name, "session_id": r.PathValue("id")}})
 	writeJSON(w, http.StatusOK, map[string]any{"data": map[string]any{
 		"id":         drink.ID,
 		"drink_id":   drink.ID,

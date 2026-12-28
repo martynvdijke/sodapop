@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"sodapop/internal/audit"
 	"sodapop/internal/auth"
 )
 
@@ -725,6 +726,13 @@ func (s *Server) mcpCallWriteTool(ctx context.Context, tok *auth.APIToken, name 
 		path = strings.Replace(path, "{"+k+"}", v, 1)
 	}
 
+	reqCtx := ctx
+	if audit.RequestFromContext(reqCtx) == nil {
+		reqCtx = audit.WithRequest(reqCtx, &audit.Request{
+			ActorType: "user", ActorID: tok.User.ID, ActorUsername: tok.User.Handle,
+			ActorRole: string(tok.User.Role), AuthMethod: "bearer",
+		})
+	}
 	var (
 		req  *http.Request
 		body []byte
@@ -740,7 +748,7 @@ func (s *Server) mcpCallWriteTool(ctx context.Context, tok *auth.APIToken, name 
 				return nil, err
 			}
 			body = buf.Bytes()
-			req = httptest.NewRequest(spec.Method, path, bytes.NewReader(body)).WithContext(ctx)
+			req = httptest.NewRequest(spec.Method, path, bytes.NewReader(body)).WithContext(reqCtx)
 			req.Header.Set("Content-Type", contentType)
 			req.ContentLength = int64(len(body))
 		} else {
@@ -751,7 +759,7 @@ func (s *Server) mcpCallWriteTool(ctx context.Context, tok *auth.APIToken, name 
 			if err != nil {
 				return nil, err
 			}
-			req = httptest.NewRequest(spec.Method, path, bytes.NewReader(body)).WithContext(ctx)
+			req = httptest.NewRequest(spec.Method, path, bytes.NewReader(body)).WithContext(reqCtx)
 			req.Header.Set("Content-Type", "application/json")
 			req.ContentLength = int64(len(body))
 		}
@@ -765,7 +773,7 @@ func (s *Server) mcpCallWriteTool(ctx context.Context, tok *auth.APIToken, name 
 		if err != nil {
 			return nil, err
 		}
-		req = httptest.NewRequest(spec.Method, path, bytes.NewReader(body)).WithContext(ctx)
+		req = httptest.NewRequest(spec.Method, path, bytes.NewReader(body)).WithContext(reqCtx)
 		req.Header.Set("Content-Type", "application/json")
 		req.ContentLength = int64(len(body))
 	}
@@ -775,6 +783,14 @@ func (s *Server) mcpCallWriteTool(ctx context.Context, tok *auth.APIToken, name 
 	rec := httptest.NewRecorder()
 	if err := spec.Handler(s, rec, req, tok); err != nil {
 		s.mapError(rec, err)
+	}
+	if ar := audit.RequestFromContext(reqCtx); ar == nil || !ar.Audited {
+		s.auditor().Record(reqCtx, audit.Entry{
+			Action: "mcp.tool." + name, EntityType: "mcp_tool", EntityID: name,
+			Summary: tok.User.Handle + " invoked MCP tool " + name,
+			Outcome: audit.OutcomeForStatus(rec.Code), HTTPStatus: rec.Code,
+			Metadata: map[string]any{"tool": name},
+		})
 	}
 	return mcpWriteResult(rec)
 }

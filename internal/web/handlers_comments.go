@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"sodapop/ent/user"
+	"sodapop/internal/audit"
 	"sodapop/internal/comments"
 )
 
@@ -28,8 +29,13 @@ func (s *Server) commentCreate(w http.ResponseWriter, r *http.Request) {
 
 	checkinID := r.PathValue("id")
 	body := r.FormValue("body")
-	_, err := s.commentService().Create(r.Context(), u.ID, checkinID, body)
+	comment, err := s.commentService().Create(r.Context(), u.ID, checkinID, body)
 	if err == nil {
+		commentID := ""
+		if comment != nil {
+			commentID = comment.ID
+		}
+		s.audit(r, audit.Entry{Action: "comment.create", EntityType: "comment", EntityID: commentID, Summary: u.Handle + " commented on check-in #" + checkinID, HTTPStatus: http.StatusFound, Metadata: map[string]any{"checkin_id": checkinID, "length": len(body)}})
 		target := "/checkins/" + checkinID + "#comments"
 		if before := strings.TrimSpace(r.FormValue("before")); before != "" {
 			target = "/checkins/" + checkinID + "?before=" + url.QueryEscape(before) + "#comments"
@@ -82,6 +88,7 @@ func (s *Server) commentDelete(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	s.audit(r, audit.Entry{Action: "comment.delete", EntityType: "comment", EntityID: commentID, Summary: u.Handle + " deleted comment " + commentID, HTTPStatus: http.StatusFound, Metadata: map[string]any{"checkin_id": checkinID, "moderator": admin}})
 
 	target := "/"
 	if checkinID != "" {

@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"sodapop/internal/audit"
 	"sodapop/internal/badges"
 )
 
@@ -93,6 +94,7 @@ func (s *Server) adminBadgeCreate(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	s.audit(r, audit.Entry{Action: "admin.badge.create", EntityType: "badge", Summary: "admin created badge " + r.FormValue("name"), HTTPStatus: http.StatusFound, Metadata: map[string]any{"name": r.FormValue("name")}})
 	http.Redirect(w, r, "/admin/badges?created=1", http.StatusFound)
 }
 
@@ -116,6 +118,7 @@ func (s *Server) adminBadgeUpdate(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	s.audit(r, audit.Entry{Action: "admin.badge.update", EntityType: "badge", EntityID: intID(id), Summary: "admin updated badge #" + intID(id), HTTPStatus: http.StatusFound})
 	http.Redirect(w, r, "/admin/badges?updated=1", http.StatusFound)
 }
 
@@ -139,6 +142,7 @@ func (s *Server) adminBadgeDelete(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	s.audit(r, audit.Entry{Action: "admin.badge.delete", EntityType: "badge", EntityID: intID(id), Summary: "admin deleted badge #" + intID(id), HTTPStatus: http.StatusFound})
 	http.Redirect(w, r, "/admin/badges?deleted=1", http.StatusFound)
 }
 

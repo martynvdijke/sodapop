@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"sodapop/ent"
+	"sodapop/internal/audit"
 	"sodapop/internal/venues"
 )
 
@@ -66,6 +67,7 @@ func (s *Server) venueMediaUpload(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	s.audit(r, audit.Entry{Action: "venue.media.upload", EntityType: "venue", EntityID: strconv.Itoa(venueID), Summary: u.Handle + " uploaded media to venue #" + strconv.Itoa(venueID), HTTPStatus: http.StatusFound, Metadata: map[string]any{"venue_id": venueID, "kind": r.FormValue("kind"), "label": r.FormValue("label")}})
 	http.Redirect(w, r, "/venues/"+strconv.Itoa(venueID)+"#photos", http.StatusFound)
 }
 
@@ -103,5 +105,6 @@ func (s *Server) venueMediaDelete(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	s.audit(r, audit.Entry{Action: "venue.media.delete", EntityType: "venue_media", EntityID: id, Summary: u.Handle + " deleted venue media " + id, HTTPStatus: http.StatusFound, Metadata: map[string]any{"venue_id": row.VenueID, "moderator": admin}})
 	http.Redirect(w, r, "/venues/"+strconv.Itoa(row.VenueID), http.StatusFound)
 }

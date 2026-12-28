@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	"sodapop/internal/audit"
 	"sodapop/internal/auth"
 	"sodapop/internal/catalog"
 	"sodapop/internal/media"
@@ -80,6 +81,7 @@ func (s *Server) uploadDrinkImage(w http.ResponseWriter, r *http.Request, tok *a
 		}
 		return err
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "drink.image.upload", EntityType: "drink_image", EntityID: strconv.Itoa(row.ID), HTTPStatus: http.StatusCreated, Summary: tok.User.Handle + " uploaded an image for drink " + d.Drink.Slug, Metadata: map[string]any{"drink_id": d.Drink.ID, "slug": d.Drink.Slug}})
 	writeJSON(w, http.StatusCreated, map[string]any{"data": drinkImageDTO(catalog.DrinkImage{
 		ID: row.ID, MediaID: mediaIDFromImageURL(row.URL), URL: row.URL,
 		IsPrimary: row.IsPrimary, Attribution: row.Attribution, CreatedAt: row.CreatedAt,
@@ -99,6 +101,7 @@ func (s *Server) setDrinkImagePrimary(w http.ResponseWriter, r *http.Request, to
 		}
 		return err
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "drink.image.primary", EntityType: "drink_image", EntityID: strconv.Itoa(id), HTTPStatus: http.StatusOK, Summary: tok.User.Handle + " set drink image #" + strconv.Itoa(id) + " as primary"})
 	writeJSON(w, http.StatusOK, map[string]any{"data": map[string]any{"id": id, "is_primary": true}})
 	return nil
 }
@@ -115,6 +118,7 @@ func (s *Server) deleteDrinkImage(w http.ResponseWriter, r *http.Request, tok *a
 		}
 		return err
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "drink.image.delete", EntityType: "drink_image", EntityID: strconv.Itoa(id), HTTPStatus: http.StatusNoContent, Summary: tok.User.Handle + " deleted drink image #" + strconv.Itoa(id), Metadata: map[string]any{"moderator": isAdmin(tok)}})
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }

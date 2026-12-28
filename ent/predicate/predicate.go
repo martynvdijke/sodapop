@@ -24,6 +24,9 @@ type AdminNote func(*sql.Selector)
 // AppSetting is the predicate function for appsetting builders.
 type AppSetting func(*sql.Selector)
 
+// AuditLog is the predicate function for auditlog builders.
+type AuditLog func(*sql.Selector)
+
 // Badge is the predicate function for badge builders.
 type Badge func(*sql.Selector)
 

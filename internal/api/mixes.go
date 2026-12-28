@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"sodapop/internal/audit"
 	"sodapop/internal/auth"
 	"sodapop/internal/mix"
 )
@@ -70,6 +71,7 @@ func (s *Server) createMix(w http.ResponseWriter, r *http.Request, tok *auth.API
 	if err != nil {
 		return err
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "mix.create", EntityType: "mix", EntityID: strconv.Itoa(m.ID), HTTPStatus: http.StatusCreated, Summary: tok.User.Handle + " created mix \"" + m.Name + "\" (#" + strconv.Itoa(m.ID) + ")", Metadata: map[string]any{"name": m.Name, "components": len(components), "visibility": m.Visibility}})
 	w.Header().Set("Location", "/api/v1/mix/"+strconv.Itoa(m.ID))
 	writeJSON(w, http.StatusCreated, map[string]any{"data": mixDTO(*m)})
 	return nil

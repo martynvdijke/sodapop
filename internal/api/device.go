@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"sodapop/internal/audit"
 	"sodapop/internal/auth"
 )
 
@@ -53,6 +54,7 @@ func (s *Server) deviceStart(w http.ResponseWriter, r *http.Request) {
 	if s.Limiter != nil {
 		if !s.Limiter.Allow("device-start-hour:"+ip, 10, time.Hour) ||
 			!s.Limiter.Allow("device-start-burst:"+ip, 5, time.Minute) {
+			s.auditAPI(r, nil, audit.Entry{Action: "auth.device.start.failure", EntityType: "device", AuthMethod: "device", Outcome: "denied", HTTPStatus: http.StatusTooManyRequests, Summary: "device pairing start rate limited", Metadata: map[string]any{"reason": "rate_limited"}})
 			w.Header().Set("Retry-After", "60")
 			writeDeviceError(w, http.StatusTooManyRequests, "rate_limited", "too many pairing attempts; try again later")
 			return
@@ -79,6 +81,7 @@ func (s *Server) deviceStart(w http.ResponseWriter, r *http.Request) {
 		writeDeviceError(w, http.StatusInternalServerError, "server_error", "could not start pairing")
 		return
 	}
+	s.auditAPI(r, nil, audit.Entry{Action: "auth.device.start", EntityType: "device", ActorUsername: deviceName, AuthMethod: "device", HTTPStatus: http.StatusOK, Summary: "device pairing started for " + deviceName, Metadata: map[string]any{"device_name": deviceName}})
 	writeDeviceJSON(w, http.StatusOK, map[string]any{
 		"device_code":               start.DeviceCode,
 		"user_code":                 start.UserCode,
@@ -136,6 +139,8 @@ func (s *Server) devicePoll(w http.ResponseWriter, r *http.Request) {
 		writeDeviceError(w, http.StatusInternalServerError, "server_error", "could not complete pairing")
 		return
 	}
+	s.auditAPI(r, nil, audit.Entry{Action: "auth.device.exchange", EntityType: "user", EntityID: tok.User.ID, ActorType: "user", ActorID: tok.User.ID, ActorUsername: tok.User.Handle, ActorRole: string(tok.User.Role), AuthMethod: "device", HTTPStatus: http.StatusOK, Summary: tok.User.Handle + " completed device pairing and minted a token", Metadata: map[string]any{"method": "device"}})
+	s.auditAPI(r, nil, audit.Entry{Action: "auth.token.create", EntityType: "token", ActorType: "user", ActorID: tok.User.ID, ActorUsername: tok.User.Handle, ActorRole: string(tok.User.Role), AuthMethod: "device", HTTPStatus: http.StatusOK, Summary: tok.User.Handle + " created API token via device pairing", Metadata: map[string]any{"method": "device"}})
 	writeDeviceJSON(w, http.StatusOK, map[string]any{
 		"token":      tok.Token,
 		"token_type": "Bearer",

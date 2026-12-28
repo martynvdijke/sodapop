@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 
+	"sodapop/internal/audit"
 	"sodapop/internal/auth"
 	"sodapop/internal/integrations"
 )
@@ -30,6 +31,7 @@ func (s *Server) pushDeviceRegister(w http.ResponseWriter, r *http.Request, tok 
 		}
 		return err
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "push.device.register", EntityType: "user", EntityID: tok.User.ID, HTTPStatus: http.StatusNoContent, Summary: tok.User.Handle + " registered a push device", Metadata: map[string]any{"platform": in.Platform}})
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }
@@ -60,6 +62,7 @@ func (s *Server) pushDeviceUnregister(w http.ResponseWriter, r *http.Request, to
 		writeError(w, http.StatusNotFound, "not_found", "push device not found")
 		return nil
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "push.device.unregister", EntityType: "user", EntityID: tok.User.ID, HTTPStatus: http.StatusNoContent, Summary: tok.User.Handle + " unregistered a push device"})
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }

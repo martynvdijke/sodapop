@@ -11,6 +11,7 @@ import (
 	"sodapop/ent"
 	"sodapop/ent/emailverificationtoken"
 	"sodapop/ent/user"
+	"sodapop/internal/audit"
 	"sodapop/internal/auth"
 	"sodapop/internal/db"
 )
@@ -160,12 +161,14 @@ func (s *Server) authRegister(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		if errors.Is(err, auth.ErrRegistrationConflict) {
+			s.auditAPI(r, nil, audit.Entry{Action: "auth.register.failure", EntityType: "user", ActorUsername: handle, AuthMethod: "password", Outcome: "failure", HTTPStatus: http.StatusConflict, Summary: "registration conflict for @" + handle, Metadata: map[string]any{"reason": "conflict"}})
 			writeError(w, http.StatusConflict, "registration_conflict", "that handle or email is already in use")
 			return
 		}
 		s.mapError(w, err)
 		return
 	}
+	s.auditAPI(r, nil, audit.Entry{Action: "auth.register.success", EntityType: "user", EntityID: reg.User.ID, ActorType: "user", ActorID: reg.User.ID, ActorUsername: reg.User.Handle, ActorRole: string(reg.User.Role), AuthMethod: "password", HTTPStatus: http.StatusCreated, Summary: "registered account @" + reg.User.Handle, Metadata: map[string]any{"handle": reg.User.Handle, "email_verified": reg.User.EmailVerifiedAt != nil}})
 
 	status := "created"
 	if reg.User.EmailVerifiedAt == nil {
@@ -193,6 +196,7 @@ func (s *Server) authVerify(w http.ResponseWriter, r *http.Request) {
 	}
 	raw := strings.TrimSpace(in.Token)
 	if raw == "" {
+		s.auditAPI(r, nil, audit.Entry{Action: "auth.email.verify.failure", EntityType: "user", AuthMethod: "password", Outcome: "failure", HTTPStatus: http.StatusBadRequest, Summary: "email verification failed", Metadata: map[string]any{"reason": "missing_token"}})
 		writeError(w, http.StatusBadRequest, "invalid_token", "this verification link is invalid or has expired")
 		return
 	}
@@ -205,6 +209,7 @@ func (s *Server) authVerify(w http.ResponseWriter, r *http.Request) {
 		Only(ctx)
 	if err != nil {
 		if ent.IsNotFound(err) {
+			s.auditAPI(r, nil, audit.Entry{Action: "auth.email.verify.failure", EntityType: "user", AuthMethod: "password", Outcome: "failure", HTTPStatus: http.StatusBadRequest, Summary: "email verification failed", Metadata: map[string]any{"reason": "invalid_token"}})
 			writeError(w, http.StatusBadRequest, "invalid_token", "this verification link is invalid or has expired")
 			return
 		}
@@ -233,6 +238,7 @@ func (s *Server) authVerify(w http.ResponseWriter, r *http.Request) {
 		s.mapError(w, err)
 		return
 	}
+	s.auditAPI(r, nil, audit.Entry{Action: "auth.email.verify.success", EntityType: "user", EntityID: row.UserID, ActorType: "user", ActorID: row.UserID, ActorUsername: row.Email, AuthMethod: "password", HTTPStatus: http.StatusOK, Summary: "email verified for " + row.Email})
 	writeJSON(w, http.StatusOK, map[string]any{"data": map[string]any{"verified": true}})
 }
 
@@ -291,6 +297,7 @@ func (s *Server) authVerifyResend(w http.ResponseWriter, r *http.Request) {
 			s.Log.Warn("queue verification email failed", "err", err)
 		}
 	}
+	s.auditAPI(r, nil, audit.Entry{Action: "auth.email.verify.resend", EntityType: "user", EntityID: u.ID, ActorUsername: u.Handle, AuthMethod: "password", HTTPStatus: http.StatusAccepted, Summary: "verification email resent to " + u.Handle})
 	writeJSON(w, http.StatusAccepted, map[string]any{"data": map[string]any{"status": "sent"}})
 }
 
@@ -306,6 +313,8 @@ func (s *Server) authPasswordResetRequest(w http.ResponseWriter, r *http.Request
 		s.mapError(w, err)
 		return
 	}
+	emailAddr := strings.ToLower(strings.TrimSpace(in.Email))
+	s.auditAPI(r, nil, audit.Entry{Action: "auth.password.reset.request", EntityType: "user", ActorUsername: emailAddr, AuthMethod: "password", HTTPStatus: http.StatusAccepted, Summary: "password reset requested for " + emailAddr, Metadata: map[string]any{"email": emailAddr}})
 	if err := s.Auth.IssuePasswordReset(r.Context(), in.Email); err != nil {
 		s.mapError(w, err)
 		return
@@ -329,10 +338,13 @@ func (s *Server) authPasswordResetConfirm(w http.ResponseWriter, r *http.Request
 	err := s.Auth.ConsumePasswordReset(r.Context(), in.Token, in.NewPassword)
 	switch {
 	case err == nil:
+		s.auditAPI(r, nil, audit.Entry{Action: "auth.password.reset.success", EntityType: "user", AuthMethod: "password", HTTPStatus: http.StatusNoContent, Summary: "password reset completed"})
 		w.WriteHeader(http.StatusNoContent)
 	case errors.Is(err, auth.ErrInvalidResetToken):
+		s.auditAPI(r, nil, audit.Entry{Action: "auth.password.reset.failure", EntityType: "user", AuthMethod: "password", Outcome: "failure", HTTPStatus: http.StatusBadRequest, Summary: "password reset failed", Metadata: map[string]any{"reason": "invalid_token"}})
 		writeError(w, http.StatusBadRequest, "invalid_token", "this reset link is invalid or has expired")
 	case errors.Is(err, auth.ErrWeakPassword):
+		s.auditAPI(r, nil, audit.Entry{Action: "auth.password.reset.failure", EntityType: "user", AuthMethod: "password", Outcome: "failure", HTTPStatus: http.StatusBadRequest, Summary: "password reset failed", Metadata: map[string]any{"reason": "weak_password"}})
 		writeError(w, http.StatusBadRequest, "weak_password", "new password must be at least 10 characters")
 	default:
 		s.mapError(w, err)

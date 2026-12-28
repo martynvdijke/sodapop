@@ -24,6 +24,8 @@ type Tx struct {
 	AdminNote *AdminNoteClient
 	// AppSetting is the client for interacting with the AppSetting builders.
 	AppSetting *AppSettingClient
+	// AuditLog is the client for interacting with the AuditLog builders.
+	AuditLog *AuditLogClient
 	// Badge is the client for interacting with the Badge builders.
 	Badge *BadgeClient
 	// Block is the client for interacting with the Block builders.
@@ -255,6 +257,7 @@ func (tx *Tx) init() {
 	tx.Activity = NewActivityClient(tx.config)
 	tx.AdminNote = NewAdminNoteClient(tx.config)
 	tx.AppSetting = NewAppSettingClient(tx.config)
+	tx.AuditLog = NewAuditLogClient(tx.config)
 	tx.Badge = NewBadgeClient(tx.config)
 	tx.Block = NewBlockClient(tx.config)
 	tx.Brand = NewBrandClient(tx.config)

@@ -12,6 +12,7 @@ import (
 
 	"sodapop/ent"
 	"sodapop/ent/user"
+	"sodapop/internal/audit"
 	"sodapop/internal/checkins"
 	"sodapop/internal/sharecard"
 	"sodapop/internal/sharelinks"
@@ -488,6 +489,7 @@ func (s *Server) shareCreate(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	s.audit(r, audit.Entry{Action: "share.create", EntityType: "share_link", EntityID: link.ID, Summary: u.Handle + " created share link #" + link.ID + " (" + link.Kind + ")", HTTPStatus: http.StatusFound, Metadata: map[string]any{"kind": link.Kind, "year": link.Year}})
 	http.Redirect(w, r, withQuery(back, "share", "/share/"+link.Token), http.StatusFound)
 }
 
@@ -502,10 +504,12 @@ func (s *Server) shareRevoke(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u := UserFromContext(r)
-	if _, err := s.ShareLinks.Revoke(r.Context(), u.ID, r.PathValue("id")); err != nil {
+	id := r.PathValue("id")
+	if _, err := s.ShareLinks.Revoke(r.Context(), u.ID, id); err != nil {
 		s.fail(w, r, err)
 		return
 	}
+	s.audit(r, audit.Entry{Action: "share.revoke", EntityType: "share_link", EntityID: id, Summary: u.Handle + " revoked share link #" + id, HTTPStatus: http.StatusFound})
 	http.Redirect(w, r, safeBackPath(r, "/passport"), http.StatusFound)
 }
 

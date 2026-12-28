@@ -21,6 +21,7 @@ import (
 	"sodapop/ent/venue"
 	"sodapop/ent/venuemedia"
 	"sodapop/internal/ai"
+	"sodapop/internal/audit"
 	"sodapop/internal/auth"
 	"sodapop/internal/catalog"
 	"sodapop/internal/checkins"
@@ -767,6 +768,7 @@ func (s *Server) adminReportRemove(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "could not update report", http.StatusBadRequest)
 		return
 	}
+	s.audit(r, audit.Entry{Action: "admin.report.remove", EntityType: string(row.Entity), EntityID: row.EntityRef, Summary: "admin removed " + string(row.Entity) + " " + row.EntityRef + " from report #" + strconv.Itoa(id), HTTPStatus: http.StatusFound, Metadata: map[string]any{"report_id": id, "entity": string(row.Entity), "entity_ref": row.EntityRef}})
 	http.Redirect(w, r, "/admin?done=removed", http.StatusFound)
 }
 
@@ -842,6 +844,7 @@ func (s *Server) adminReportEdit(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	s.audit(r, audit.Entry{Action: "admin.report.edit_content", EntityType: string(row.Entity), EntityID: row.EntityRef, Summary: "admin edited " + string(row.Entity) + " " + row.EntityRef + " from report #" + strconv.Itoa(id), HTTPStatus: http.StatusFound, Metadata: map[string]any{"report_id": id}})
 	http.Redirect(w, r, "/admin?done=edited", http.StatusFound)
 }
 
@@ -872,6 +875,7 @@ func (s *Server) adminReportSuspend(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "only accounts can be suspended", http.StatusBadRequest)
 		return
 	}
+	u := UserFromContext(r)
 	handle := strings.TrimPrefix(row.EntityRef, "@")
 	target, err := s.Auth.Client.User.Query().
 		Where(user.HandleEqualFold(handle), user.DeletedAtIsNil()).
@@ -897,6 +901,7 @@ func (s *Server) adminReportSuspend(w http.ResponseWriter, r *http.Request) {
 	_, _ = s.Auth.Client.Report.UpdateOneID(id).
 		SetStatus(report.StatusResolved).
 		SetResolvedAt(time.Now().UTC().Format(time.RFC3339)).Save(ctx)
+	s.audit(r, audit.Entry{Action: "admin.user.suspend", EntityType: "user", EntityID: target.ID, ActorUsername: u.Handle, Summary: "admin suspended @" + target.Handle, HTTPStatus: http.StatusFound, Metadata: map[string]any{"handle": target.Handle, "report_id": id}})
 	http.Redirect(w, r, "/admin?done=suspended", http.StatusFound)
 }
 
@@ -910,6 +915,7 @@ func (s *Server) adminUserUnsuspend(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
+	u := UserFromContext(r)
 	handle := strings.ToLower(strings.TrimSpace(r.PathValue("handle")))
 	if handle == "" {
 		http.NotFound(w, r)
@@ -936,6 +942,7 @@ func (s *Server) adminUserUnsuspend(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	s.audit(r, audit.Entry{Action: "admin.user.unsuspend", EntityType: "user", EntityID: target.ID, ActorUsername: u.Handle, Summary: "admin restored @" + target.Handle, HTTPStatus: http.StatusFound, Metadata: map[string]any{"handle": target.Handle}})
 	http.Redirect(w, r, "/admin?done=restored", http.StatusFound)
 }
 
@@ -949,6 +956,7 @@ func (s *Server) setReportStatus(w http.ResponseWriter, r *http.Request, status 
 		http.Error(w, "could not update report", http.StatusBadRequest)
 		return
 	}
+	s.audit(r, audit.Entry{Action: "admin.report.status", EntityType: "report", EntityID: strconv.Itoa(id), Summary: "admin set report #" + strconv.Itoa(id) + " to " + status, HTTPStatus: http.StatusFound, Metadata: map[string]any{"status": status}})
 	http.Redirect(w, r, "/admin", http.StatusFound)
 }
 
@@ -962,6 +970,7 @@ func (s *Server) adminDrinkActivate(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "could not activate drink", http.StatusBadRequest)
 		return
 	}
+	s.audit(r, audit.Entry{Action: "admin.drink.activate", EntityType: "drink", EntityID: strconv.Itoa(id), Summary: "admin activated drink #" + strconv.Itoa(id), HTTPStatus: http.StatusFound})
 	http.Redirect(w, r, "/admin", http.StatusFound)
 }
 
@@ -999,6 +1008,7 @@ func (s *Server) adminAISave(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+	s.audit(r, audit.Entry{Action: "admin.ai_endpoint.save", EntityType: "ai_endpoint", EntityID: strconv.Itoa(id), Summary: "admin saved AI endpoint", HTTPStatus: http.StatusFound})
 	http.Redirect(w, r, "/admin", http.StatusFound)
 }
 

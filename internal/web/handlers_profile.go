@@ -11,6 +11,7 @@ import (
 	"sodapop/ent/drink"
 	"sodapop/ent/follow"
 	"sodapop/ent/user"
+	"sodapop/internal/audit"
 	"sodapop/internal/checkins"
 	"sodapop/internal/social"
 )
@@ -509,6 +510,7 @@ func (s *Server) followUser(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	s.audit(r, audit.Entry{Action: "user.follow", EntityType: "user", EntityID: handle, Summary: u.Handle + " followed @" + handle, HTTPStatus: http.StatusFound})
 	http.Redirect(w, r, "/u/"+url.PathEscape(handle), http.StatusFound)
 }
 
@@ -526,6 +528,7 @@ func (s *Server) unfollowUser(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	s.audit(r, audit.Entry{Action: "user.unfollow", EntityType: "user", EntityID: handle, Summary: u.Handle + " unfollowed @" + handle, HTTPStatus: http.StatusFound})
 	http.Redirect(w, r, "/u/"+url.PathEscape(handle), http.StatusFound)
 }
 

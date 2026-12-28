@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"strconv"
 
+	"sodapop/internal/audit"
 	"sodapop/internal/integrations"
 )
 
@@ -120,6 +121,7 @@ func (s *Server) deliveriesRetry(w http.ResponseWriter, r *http.Request) {
 		redirectDeliveries(w, r, status, "not_retryable")
 		return
 	}
+	s.audit(r, audit.Entry{Action: "admin.delivery.retry", EntityType: "delivery", EntityID: intID(id), Summary: "admin retried delivery #" + intID(id), HTTPStatus: http.StatusFound})
 	redirectDeliveries(w, r, status, "ok")
 }
 

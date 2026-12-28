@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 
+	"sodapop/internal/audit"
 	"sodapop/internal/auth"
 	"sodapop/internal/checkins"
 	"sodapop/internal/comments"
@@ -96,6 +97,7 @@ func (s *Server) updateCheckin(w http.ResponseWriter, r *http.Request, tok *auth
 	if err != nil {
 		return err
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "checkin.update", EntityType: "checkin", EntityID: id, HTTPStatus: http.StatusOK, Summary: tok.User.Handle + " edited check-in #" + id, Metadata: map[string]any{"changed_fields": []string{"rating", "serving", "prep_method", "prep_note", "note", "venue", "visibility", "price"}}})
 	writeJSON(w, http.StatusOK, map[string]any{"data": checkinDTO(detail, tok)})
 	return nil
 }
@@ -120,6 +122,7 @@ func (s *Server) updateComment(w http.ResponseWriter, r *http.Request, tok *auth
 	if err != nil {
 		return err
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "comment.update", EntityType: "comment", EntityID: id, HTTPStatus: http.StatusOK, Summary: tok.User.Handle + " edited comment " + id, Metadata: map[string]any{"length": len(in.Body)}})
 	view := comments.Comment{
 		ID:          c.ID,
 		UserID:      c.UserID,

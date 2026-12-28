@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"sodapop/internal/audit"
 	"sodapop/internal/catalog"
 	"sodapop/internal/venues"
 )
@@ -188,6 +189,7 @@ func (s *Server) adminVenueOfferSet(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/admin/venues?error=missing", http.StatusFound)
 		return
 	}
+	s.audit(r, audit.Entry{Action: "admin.venue.offer", EntityType: "venue", EntityID: intID(id), Summary: "admin set offer for " + slug + " at venue #" + intID(id), HTTPStatus: http.StatusFound, Metadata: map[string]any{"venue_id": id, "drink_slug": slug, "on_offer": on == "1"}})
 	http.Redirect(w, r, "/admin/venues/"+strconv.Itoa(id)+"?updated="+on, http.StatusFound)
 }
 
@@ -233,5 +235,6 @@ func (s *Server) adminVenueMerge(w http.ResponseWriter, r *http.Request) {
 		// failed merge.
 		s.Log.Warn("record venue merge revision", "err", err, "from", fromID, "into", intoID)
 	}
+	s.audit(r, audit.Entry{Action: "admin.venue.merge", EntityType: "venue", EntityID: intID(intoID), Summary: "admin merged venue #" + intID(fromID) + " into venue #" + intID(intoID), HTTPStatus: http.StatusFound, Metadata: map[string]any{"from_id": fromID, "into_id": intoID}})
 	http.Redirect(w, r, "/admin/venues?merged=1", http.StatusFound)
 }

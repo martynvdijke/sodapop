@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"sodapop/internal/audit"
 	"sodapop/internal/auth"
 )
 
@@ -135,6 +136,7 @@ func (s *Server) deviceApprove(w http.ResponseWriter, r *http.Request) {
 	code := strings.TrimSpace(r.FormValue("code"))
 	if err := s.Auth.ApproveDeviceAuthorization(r.Context(), u.ID, code); err != nil {
 		if errors.Is(err, auth.ErrDeviceInvalid) {
+			s.audit(r, audit.Entry{Action: "auth.device.approve.failure", EntityType: "device", Summary: u.Handle + " failed to approve device sign-in", Outcome: "failure", HTTPStatus: http.StatusBadRequest})
 			if !s.deviceApproveFailed(w, r, u.ID) {
 				return
 			}
@@ -154,6 +156,7 @@ func (s *Server) deviceApprove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	norm := auth.NormalizeDeviceCode(code)
+	s.audit(r, audit.Entry{Action: "auth.device.approve", EntityType: "device", EntityID: norm, Summary: u.Handle + " approved device sign-in " + norm, HTTPStatus: http.StatusSeeOther})
 	http.Redirect(w, r, "/auth/device?code="+url.QueryEscape(norm)+"&status=approved", http.StatusSeeOther)
 }
 
@@ -169,6 +172,7 @@ func (s *Server) deviceDeny(w http.ResponseWriter, r *http.Request) {
 	code := strings.TrimSpace(r.FormValue("code"))
 	if err := s.Auth.DenyDeviceAuthorization(r.Context(), u.ID, code); err != nil {
 		if errors.Is(err, auth.ErrDeviceInvalid) {
+			s.audit(r, audit.Entry{Action: "auth.device.deny", EntityType: "device", Summary: u.Handle + " attempted to deny invalid device request", Outcome: "failure", HTTPStatus: http.StatusBadRequest})
 			norm := auth.NormalizeDeviceCode(code)
 			if norm == "" {
 				norm = truncateCode(code)
@@ -185,5 +189,6 @@ func (s *Server) deviceDeny(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	norm := auth.NormalizeDeviceCode(code)
+	s.audit(r, audit.Entry{Action: "auth.device.deny", EntityType: "device", EntityID: norm, Summary: u.Handle + " denied device sign-in " + norm, HTTPStatus: http.StatusSeeOther})
 	http.Redirect(w, r, "/auth/device?code="+url.QueryEscape(norm)+"&status=denied", http.StatusSeeOther)
 }

@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -10,6 +11,7 @@ import (
 	"sodapop/ent/comment"
 	"sodapop/ent/report"
 	"sodapop/ent/user"
+	"sodapop/internal/audit"
 	"sodapop/internal/auth"
 	"sodapop/internal/checkins"
 )
@@ -94,6 +96,7 @@ func (s *Server) createReport(w http.ResponseWriter, r *http.Request, tok *auth.
 	if err != nil {
 		return err
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "report.create", EntityType: "report", EntityID: strconv.Itoa(row.ID), HTTPStatus: http.StatusCreated, Summary: tok.User.Handle + " reported " + string(entity) + " " + ref + " (" + reason + ")", Metadata: map[string]any{"entity": string(entity), "entity_ref": ref, "reason": reason}})
 	writeJSON(w, http.StatusCreated, map[string]any{"data": reportDTO(row)})
 	return nil
 }

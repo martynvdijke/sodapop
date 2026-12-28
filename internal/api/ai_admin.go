@@ -9,6 +9,7 @@ import (
 
 	"sodapop/ent"
 	"sodapop/internal/ai"
+	"sodapop/internal/audit"
 	"sodapop/internal/auth"
 )
 
@@ -73,6 +74,7 @@ func (s *Server) adminAIEndpointsCreate(w http.ResponseWriter, r *http.Request, 
 		s.writeAIAdminError(w, err)
 		return nil
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "admin.ai_endpoint.create", EntityType: "ai_endpoint", EntityID: strconv.Itoa(row.ID), HTTPStatus: http.StatusCreated, Summary: tok.User.Handle + " created AI endpoint " + row.Name, Metadata: map[string]any{"name": row.Name, "type": string(row.Type), "model": row.Model}})
 	writeJSON(w, http.StatusCreated, map[string]any{"data": aiEndpointDTO(row)})
 	return nil
 }
@@ -98,6 +100,7 @@ func (s *Server) adminAIEndpointsUpdate(w http.ResponseWriter, r *http.Request, 
 		s.writeAIAdminError(w, err)
 		return nil
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "admin.ai_endpoint.update", EntityType: "ai_endpoint", EntityID: strconv.Itoa(row.ID), HTTPStatus: http.StatusOK, Summary: tok.User.Handle + " updated AI endpoint " + row.Name, Metadata: map[string]any{"name": row.Name, "type": string(row.Type), "model": row.Model}})
 	writeJSON(w, http.StatusOK, map[string]any{"data": aiEndpointDTO(row)})
 	return nil
 }
@@ -118,6 +121,7 @@ func (s *Server) adminAIEndpointsDelete(w http.ResponseWriter, r *http.Request, 
 		s.writeAIAdminError(w, err)
 		return nil
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "admin.ai_endpoint.delete", EntityType: "ai_endpoint", EntityID: strconv.Itoa(id), HTTPStatus: http.StatusNoContent, Summary: tok.User.Handle + " deleted AI endpoint #" + strconv.Itoa(id)})
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }
@@ -166,6 +170,7 @@ func (s *Server) adminAIEndpointsToggle(w http.ResponseWriter, r *http.Request, 
 		s.writeAIAdminError(w, err)
 		return nil
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "admin.ai_endpoint.toggle", EntityType: "ai_endpoint", EntityID: strconv.Itoa(id), HTTPStatus: http.StatusOK, Summary: tok.User.Handle + " toggled AI endpoint " + updated.Name, Metadata: map[string]any{"enabled": enabled}})
 	writeJSON(w, http.StatusOK, map[string]any{"data": aiEndpointDTO(updated)})
 	return nil
 }
@@ -191,6 +196,7 @@ func (s *Server) adminAIEndpointsTest(w http.ResponseWriter, r *http.Request, to
 		writeError(w, http.StatusBadGateway, "ai_unavailable", "the AI endpoint could not be reached")
 		return nil
 	}
+	s.auditAPI(r, tok, audit.Entry{Action: "admin.ai_endpoint.test", EntityType: "ai_endpoint", EntityID: strconv.Itoa(id), HTTPStatus: http.StatusOK, Summary: tok.User.Handle + " tested AI endpoint #" + strconv.Itoa(id), Metadata: map[string]any{"status": status}})
 	writeJSON(w, http.StatusOK, map[string]any{"data": map[string]any{
 		"status":  status,
 		"preview": preview,

@@ -8352,6 +8352,50 @@
         ]
       }
     },
+    "/api/v1/admin/audit": {
+      "get": {
+        "summary": "Account and operation audit log",
+        "tags": [
+          "Admin"
+        ],
+        "description": "Newest-first paginated audit trail. Admin only; non-admins receive 404. Filters: actor (username or id substring), action (exact or trailing * prefix), entity_type, entity_id, ip, outcome, from/to (date or RFC3339), limit, offset.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {"name": "actor", "in": "query", "schema": {"type": "string"}},
+          {"name": "action", "in": "query", "schema": {"type": "string"}},
+          {"name": "entity_type", "in": "query", "schema": {"type": "string"}},
+          {"name": "entity_id", "in": "query", "schema": {"type": "string"}},
+          {"name": "ip", "in": "query", "schema": {"type": "string"}},
+          {"name": "outcome", "in": "query", "schema": {"type": "string", "enum": ["success", "failure", "denied"]}},
+          {"name": "from", "in": "query", "schema": {"type": "string"}},
+          {"name": "to", "in": "query", "schema": {"type": "string"}},
+          {"name": "limit", "in": "query", "schema": {"type": "integer", "default": 50}},
+          {"name": "offset", "in": "query", "schema": {"type": "integer", "default": 0}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Audit page",
+            "content": {
+              "application/json": {
+                "schema": {"type": "object"}
+              }
+            }
+          },
+          "404": {
+            "description": "Not found for non-admins",
+            "content": {
+              "application/json": {
+                "schema": {"type": "object"}
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/overview": {
       "get": {
         "summary": "Admin activity overview",
