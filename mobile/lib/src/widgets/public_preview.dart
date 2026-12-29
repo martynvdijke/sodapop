@@ -2,13 +2,16 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
+import '../media/image_saver.dart';
 import '../theme/soda_theme.dart';
 import '../utils/url.dart';
+import 'save_photo_button.dart';
 import 'soda_format.dart';
 import 'soda_ui.dart';
 
 /// Read-only check-in card used by the logged-out preview. It deliberately has
-/// no save, toast, comment, or report affordances.
+/// no bookmark, toast, comment, or report affordances; saving the public photo
+/// to the viewer's own device is the only action.
 class PublicCheckinCard extends StatelessWidget {
   const PublicCheckinCard({
     super.key,
@@ -110,14 +113,36 @@ class PublicCheckinCard extends StatelessWidget {
                 ),
               if (item.photoId.isNotEmpty) ...[
                 const SizedBox(height: 10),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Image.network(
-                    api.publicMediaUrl(item.photoId),
-                    height: 210,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                SizedBox(
+                  height: 210,
+                  width: double.infinity,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Image.network(
+                          api.publicMediaUrl(item.photoId),
+                          fit: BoxFit.cover,
+                          semanticLabel: 'Photo of ${item.drinkName}',
+                          errorBuilder: (_, _, _) => const ColoredBox(
+                            color: Color(0x11000000),
+                            child: Icon(Icons.image_not_supported_outlined),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        top: 8,
+                        right: 8,
+                        child: SavePhotoButton(
+                          key: Key('public-save-photo-${item.id}'),
+                          // Public media needs no bearer token; never send one.
+                          url: api.publicMediaUrl(item.photoId),
+                          headers: const {},
+                          name: photoSaveName(item.photoId),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
