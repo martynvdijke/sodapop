@@ -7,7 +7,9 @@ import 'package:image_picker/image_picker.dart';
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../auth/auth_controller.dart';
+import '../media/image_saver.dart';
 import '../theme/soda_theme.dart';
+import '../widgets/save_photo_button.dart';
 import '../widgets/soda_format.dart';
 import '../widgets/soda_ui.dart';
 
@@ -719,38 +721,55 @@ class _VenueDetailScreenState extends ConsumerState<VenueDetailScreen> {
       barrierColor: Colors.black.withValues(alpha: 0.94),
       builder: (context) => Dialog.fullscreen(
         backgroundColor: Colors.transparent,
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: InteractiveViewer(
-                maxScale: 4,
-                child: Center(
-                  child: Image.network(
-                    api.mediaUrl(media.mediaId),
-                    headers: api.imageHeaders,
-                    fit: BoxFit.contain,
-                    semanticLabel:
-                        '$kindLabel${label.isEmpty ? '' : ': $label'} at $venueName',
-                    errorBuilder: (context, error, stackTrace) =>
-                        const _MediaPlaceholder(),
+        child: ScaffoldMessenger(
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            body: Stack(
+              children: [
+                Positioned.fill(
+                  child: InteractiveViewer(
+                    maxScale: 4,
+                    child: Center(
+                      child: Image.network(
+                        api.mediaUrl(media.mediaId),
+                        headers: api.imageHeaders,
+                        fit: BoxFit.contain,
+                        semanticLabel:
+                            '$kindLabel${label.isEmpty ? '' : ': $label'} at $venueName',
+                        errorBuilder: (context, error, stackTrace) =>
+                            const _MediaPlaceholder(),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-            SafeArea(
-              child: Align(
-                alignment: Alignment.topRight,
-                child: Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: IconButton.filledTonal(
-                    onPressed: () => Navigator.of(context).pop(),
-                    tooltip: 'Close',
-                    icon: const Icon(Icons.close_rounded),
+                SafeArea(
+                  child: Align(
+                    alignment: Alignment.topRight,
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SavePhotoButton(
+                            key: Key('venue-save-photo-${media.id}'),
+                            url: api.mediaUrl(media.mediaId),
+                            headers: api.imageHeaders,
+                            name: photoSaveName(media.mediaId),
+                          ),
+                          const SizedBox(width: 8),
+                          IconButton.filledTonal(
+                            onPressed: () => Navigator.of(context).pop(),
+                            tooltip: 'Close',
+                            icon: const Icon(Icons.close_rounded),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

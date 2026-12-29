@@ -6,10 +6,12 @@ import '../api/api_client.dart';
 import '../api/notification_stream.dart';
 import '../api/models.dart';
 import '../auth/auth_controller.dart';
+import '../media/image_saver.dart';
 import '../offline/checkin_outbox.dart';
 import '../offline/read_cache.dart';
 import '../theme/soda_theme.dart';
 import '../utils/url.dart';
+import '../widgets/save_photo_button.dart';
 import '../widgets/soda_format.dart';
 import '../widgets/soda_ui.dart';
 import 'checkin_detail_screen.dart';
@@ -636,19 +638,33 @@ class _FeedPhoto extends StatelessWidget {
       ),
     );
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
-      child: AspectRatio(
-        aspectRatio: 4 / 3,
-        child: Image.network(
-          api.mediaUrl(item.photoId),
-          key: Key('feed-photo-${item.id}'),
-          headers: api.imageHeaders,
-          fit: BoxFit.cover,
-          semanticLabel: 'Photo of ${item.drinkName}',
-          errorBuilder: (_, _, _) => placeholder,
+    return Stack(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: AspectRatio(
+            aspectRatio: 4 / 3,
+            child: Image.network(
+              api.mediaUrl(item.photoId),
+              key: Key('feed-photo-${item.id}'),
+              headers: api.imageHeaders,
+              fit: BoxFit.cover,
+              semanticLabel: 'Photo of ${item.drinkName}',
+              errorBuilder: (_, _, _) => placeholder,
+            ),
+          ),
         ),
-      ),
+        Positioned(
+          top: 8,
+          right: 8,
+          child: SavePhotoButton(
+            key: Key('feed-save-photo-${item.id}'),
+            url: api.mediaUrl(item.photoId),
+            headers: api.imageHeaders,
+            name: photoSaveName(item.photoId),
+          ),
+        ),
+      ],
     );
   }
 }

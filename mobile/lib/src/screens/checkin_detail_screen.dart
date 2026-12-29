@@ -6,6 +6,7 @@ import 'package:video_player/video_player.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
+import '../media/image_saver.dart';
 import '../auth/auth_controller.dart';
 import '../../core/cast/cast_button.dart';
 import '../../core/cast/cast_models.dart';
@@ -13,6 +14,7 @@ import '../theme/soda_theme.dart';
 import '../utils/checkin_edit.dart';
 import '../utils/url.dart';
 import '../widgets/report_sheet.dart';
+import '../widgets/save_photo_button.dart';
 import '../widgets/soda_format.dart';
 import '../widgets/soda_ui.dart';
 import 'checkin_sheet.dart';
@@ -918,37 +920,52 @@ class _CheckinDetailScreenState extends ConsumerState<CheckinDetailScreen> {
       );
     }
     final url = api.mediaUrl(detail.photoId);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
-      child: AspectRatio(
-        aspectRatio: 4 / 3,
-        child: Image.network(
-          url,
-          headers: api.imageHeaders,
-          fit: BoxFit.cover,
-          semanticLabel: 'Photo of ${detail.drinkName}',
-          errorBuilder: (context, error, stackTrace) => Container(
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.05),
-            alignment: Alignment.center,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.image_not_supported_outlined,
-                  color: theme.colorScheme.onSurfaceVariant,
+    return Stack(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: AspectRatio(
+            aspectRatio: 4 / 3,
+            child: Image.network(
+              url,
+              key: const Key('detail-photo'),
+              headers: api.imageHeaders,
+              fit: BoxFit.cover,
+              semanticLabel: 'Photo of ${detail.drinkName}',
+              errorBuilder: (context, error, stackTrace) => Container(
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.05),
+                alignment: Alignment.center,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.image_not_supported_outlined,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Photo unavailable',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  'Photo unavailable',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),
-      ),
+        Positioned(
+          top: 8,
+          right: 8,
+          child: SavePhotoButton(
+            key: Key('detail-save-photo-${detail.id}'),
+            url: url,
+            headers: api.imageHeaders,
+            name: photoSaveName(detail.photoId),
+          ),
+        ),
+      ],
     );
   }
 
