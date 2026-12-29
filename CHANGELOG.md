@@ -1,3 +1,10 @@
+# [1.46.0](https://github.com/martynvdijke/sodapop/compare/v1.45.1...v1.46.0) (2026-12-29)
+
+
+### Features
+
+* **mobile:** save feed and viewer pictures to device gallery ([#62](https://github.com/martynvdijke/sodapop/issues/62)) ([4eafec3](https://github.com/martynvdijke/sodapop/commit/4eafec335cf7ab646c2679dc2191109beb1130fc))
+
 ## [1.45.1](https://github.com/martynvdijke/sodapop/compare/v1.45.0...v1.45.1) (2026-12-28)
 
 
