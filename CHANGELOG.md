@@ -1,3 +1,10 @@
+# [1.47.0](https://github.com/martynvdijke/sodapop/compare/v1.46.0...v1.47.0) (2026-12-30)
+
+
+### Features
+
+* **android:** add check-in photo rotation and fix push registration ([f2c0ed5](https://github.com/martynvdijke/sodapop/commit/f2c0ed5b65a905daeda1ff4b845d4377f0e5f741))
+
 # [1.46.0](https://github.com/martynvdijke/sodapop/compare/v1.45.1...v1.46.0) (2026-12-29)
 
 
