@@ -51,10 +51,13 @@ String _avatarMime(String filename) {
 /// Account settings: the private profile, preferences, security, browser
 /// sessions and the people the member has blocked.
 class SettingsScreen extends ConsumerStatefulWidget {
-  const SettingsScreen({super.key, this.avatarPicker});
+  const SettingsScreen({super.key, this.avatarPicker, this.pushService});
 
   /// Test seam for the gallery picker; production uses [ImagePicker].
   final AvatarPicker? avatarPicker;
+
+  /// Test seam for push; production uses [PushService.instance].
+  final PushService? pushService;
 
   static Future<void> open(BuildContext context) {
     return Navigator.of(
@@ -94,6 +97,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   int? _busySession;
   String? _unblockingHandle;
   String? _bedtimeError;
+
+  PushService get _push => widget.pushService ?? PushService.instance;
 
   @override
   void initState() {
@@ -370,15 +375,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (mounted) setState(() => _savingAppearance = false);
   }
 
-  Future<void> _saveNotifications({
+  Future<bool> _saveNotifications({
     bool? emailWeekly,
     bool? emailFriendReq,
     bool? pushEnabled,
     bool? friendCheckinAlerts,
   }) async {
-    if (_savingNotifications) return;
+    if (_savingNotifications) return false;
     setState(() => _savingNotifications = true);
-    await _apply(
+    final saved = await _apply(
       (api) => api.updateSettings(
         emailWeekly: emailWeekly,
         emailFriendReq: emailFriendReq,
@@ -387,14 +392,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
     );
     if (mounted) setState(() => _savingNotifications = false);
+    return saved;
   }
 
   /// Push is an opt-in, so the Android prompt follows this switch instead of
   /// sign-in. A refusal leaves the switch off rather than registering a device
-  /// that can never be notified.
+  /// that can never be notified. Once the server records the opt-in, register
+  /// this device's token immediately so delivery does not wait for a restart.
   Future<void> _togglePush(bool value) async {
     if (value) {
-      final granted = await PushService.instance.requestPermission();
+      final granted = await _push.requestPermission();
       if (!granted) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
@@ -408,7 +415,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         return;
       }
     }
-    await _saveNotifications(pushEnabled: value);
+    final saved = await _saveNotifications(pushEnabled: value);
+    if (value && saved) {
+      await _push.registerDevice();
+    }
   }
 
   Future<void> _savePrivacy({
@@ -1011,7 +1021,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Widget _notificationsSection(ThemeData theme, SettingsPrefs prefs) {
     final busy = _savingNotifications;
-    final pushConfigured = PushService.instance.enabled;
+    final pushConfigured = _push.enabled;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

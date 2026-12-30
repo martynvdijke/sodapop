@@ -14,6 +14,7 @@ import '../auth/auth_controller.dart';
 import '../offline/checkin_outbox.dart';
 import '../theme/soda_theme.dart';
 import '../utils/checkin_edit.dart';
+import '../utils/photo_rotate.dart';
 import '../utils/url.dart';
 import '../widgets/soda_format.dart';
 import '../widgets/soda_ui.dart';
@@ -135,6 +136,7 @@ class _CheckinSheetState extends ConsumerState<CheckinSheet> {
   bool _notRated = true;
   bool _saving = false;
   bool _picking = false;
+  bool _rotating = false;
   String _serving = 'can';
   bool _servingTouched = false;
   String _visibility = 'private';
@@ -295,6 +297,40 @@ class _CheckinSheetState extends ConsumerState<CheckinSheet> {
       _photoName = null;
       _photoMime = null;
     });
+  }
+
+  Future<void> _rotatePhoto() async {
+    if (_rotating || _saving || _picking) return;
+    final bytes = _photoBytes;
+    final mime = _photoMime;
+    final name = _photoName;
+    if (bytes == null || mime == null || name == null) return;
+    setState(() {
+      _rotating = true;
+      _error = null;
+    });
+    try {
+      final rotated = rotatePhotoClockwise(
+        bytes: bytes,
+        mimeType: mime,
+        filename: name,
+      );
+      if (!mounted) return;
+      if (rotated == null) {
+        setState(() => _error = 'Could not rotate that photo. Try another one.');
+        return;
+      }
+      setState(() {
+        _photoBytes = rotated.bytes;
+        _photoName = rotated.filename;
+        _photoMime = rotated.mimeType;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _error = 'Could not rotate that photo. Try another one.');
+    } finally {
+      if (mounted) setState(() => _rotating = false);
+    }
   }
 
   void _removeVideo() {
@@ -1486,6 +1522,9 @@ class _CheckinSheetState extends ConsumerState<CheckinSheet> {
             ),
             label: 'Photo attached',
             onRemove: _saving ? null : _removePhoto,
+            showRotate: true,
+            onRotate:
+                _saving || _picking || _rotating ? null : _rotatePhoto,
           )
         else if (_hasVideo)
           _mediaRow(
@@ -1536,6 +1575,8 @@ class _CheckinSheetState extends ConsumerState<CheckinSheet> {
     required Widget preview,
     required String label,
     required VoidCallback? onRemove,
+    bool showRotate = false,
+    VoidCallback? onRotate,
   }) {
     return Container(
       padding: const EdgeInsets.all(8),
@@ -1558,6 +1599,12 @@ class _CheckinSheetState extends ConsumerState<CheckinSheet> {
               ),
             ),
           ),
+          if (showRotate)
+            TextButton(
+              key: const Key('checkin-photo-rotate'),
+              onPressed: onRotate,
+              child: const Text('Rotate'),
+            ),
           TextButton(onPressed: onRemove, child: const Text('Remove')),
         ],
       ),
