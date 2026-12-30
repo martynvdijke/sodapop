@@ -203,6 +203,39 @@ void main() {
       expect(registrar.lastToken, isNull);
     });
 
+    test(
+      'registerDevice registers immediately once permission is granted',
+      () async {
+        messaging.permissionGranted = false;
+        await registrar.signIn(api);
+        expect(api.registered, isEmpty);
+
+        messaging.permissionGranted = true;
+        await registrar.registerDevice();
+
+        expect(api.registered, ['android:token-1']);
+        expect(registrar.lastToken, 'token-1');
+      },
+    );
+
+    test('registerDevice is a no-op when not signed in', () async {
+      await registrar.registerDevice();
+
+      expect(api.registered, isEmpty);
+      expect(registrar.lastToken, isNull);
+    });
+
+    test('registerDevice is a no-op after sign-out', () async {
+      messaging.permissionGranted = false;
+      await registrar.signIn(api);
+      await registrar.signOut(api);
+
+      messaging.permissionGranted = true;
+      await registrar.registerDevice();
+
+      expect(api.registered, isEmpty);
+    });
+
     test('prompts only when the user asks for push', () async {
       final granted = await registrar.requestPermission();
 
@@ -318,6 +351,31 @@ void main() {
 
       expect(api.registered, isEmpty);
       expect(api.unregistered, isEmpty);
+    });
+
+    test('registerDevice is a no-op without a registrar', () async {
+      final service = PushService();
+
+      await expectLater(service.registerDevice(), completes);
+    });
+
+    test('forwards registerDevice to an attached registrar', () async {
+      final messaging = _FakeMessaging()..permissionGranted = false;
+      final registrar = PushRegistrar(messaging);
+      final service = PushService(registrar: registrar);
+      final api = _RecordingApi();
+      addTearDown(() async {
+        await registrar.dispose();
+        await messaging.close();
+      });
+
+      await service.signIn(api);
+      expect(api.registered, isEmpty);
+
+      messaging.permissionGranted = true;
+      await service.registerDevice();
+
+      expect(api.registered, ['android:token-1']);
     });
 
     test('forwards messages from an attached registrar', () async {

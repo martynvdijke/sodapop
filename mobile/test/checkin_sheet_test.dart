@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gal/gal.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sodapop/src/api/api_client.dart';
@@ -517,6 +518,47 @@ void main() {
     expect(api.calls.single.photoMime, 'image/png');
   });
 
+  testWidgets('rotate turns the attached photo clockwise before upload', (
+    tester,
+  ) async {
+    _useTallScreen(tester);
+    final api = _FakeApi();
+    final source = img.Image(width: 2, height: 1);
+    source.setPixelRgb(0, 0, 255, 0, 0); // left: red
+    source.setPixelRgb(1, 0, 0, 0, 255); // right: blue
+    final photo = img.encodePng(source);
+    await _openSheet(
+      tester,
+      api: api,
+      pickImage: (_) async =>
+          XFile.fromData(photo, path: 'can.png', mimeType: 'image/png'),
+    );
+
+    await _tapVisible(tester, 'Add a photo');
+    await _tapVisible(tester, 'Choose from gallery');
+    expect(find.byKey(const Key('checkin-photo-rotate')), findsOneWidget);
+
+    await _tapVisible(tester, 'Rotate');
+
+    await _save(tester);
+    final call = api.calls.single;
+    expect(call.photo, isNotNull);
+    expect(call.photoFilename, 'can.png');
+    expect(call.photoMime, 'image/png');
+
+    final uploaded = img.decodeImage(call.photo!)!;
+    expect(uploaded.width, 1);
+    expect(uploaded.height, 2);
+    final top = uploaded.getPixel(0, 0);
+    final bottom = uploaded.getPixel(0, 1);
+    expect(top.r, 255);
+    expect(top.g, 0);
+    expect(top.b, 0);
+    expect(bottom.r, 0);
+    expect(bottom.g, 0);
+    expect(bottom.b, 255);
+  });
+
   testWidgets('a camera photo is saved to the device and still uploaded', (
     tester,
   ) async {
@@ -820,6 +862,7 @@ void main() {
 
     await _tapVisible(tester, 'Add a video');
     expect(find.text('Video attached'), findsOneWidget);
+    expect(find.byKey(const Key('checkin-photo-rotate')), findsNothing);
 
     await _save(tester);
 

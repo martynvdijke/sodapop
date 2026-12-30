@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sodapop/src/api/api_client.dart';
 import 'package:sodapop/src/api/models.dart';
 import 'package:sodapop/src/auth/auth_controller.dart';
+import 'package:sodapop/src/push/push_service.dart';
 import 'package:sodapop/src/screens/settings_screen.dart';
 import 'package:sodapop/src/theme/soda_theme.dart';
 
@@ -76,6 +79,7 @@ class _FakeSettingsApi extends ApiClient {
   final List<int> revoked = [];
   final List<(String, String)> passwordCalls = [];
   final List<String> unblocked = [];
+  final List<String> registeredTokens = [];
   int revokeAllCalls = 0;
   int settingsCalls = 0;
   bool settingsFails = false;
@@ -240,25 +244,76 @@ class _FakeSettingsApi extends ApiClient {
     unblocked.add(handle);
     blockedRows = blockedRows.where((user) => user.handle != handle).toList();
   }
+
+  @override
+  Future<void> registerPushDevice(
+    String token, {
+    String platform = 'android',
+  }) async {
+    registeredTokens.add('$platform:$token');
+  }
 }
 
-Widget _app(ApiClient api, {AvatarPicker? avatarPicker}) => ProviderScope(
+class _FakePushMessaging implements PushMessaging {
+  bool permissionGranted = false;
+  bool promptResult = true;
+  String? token = 'token-1';
+  int permissionPrompts = 0;
+
+  @override
+  Future<bool> hasPermission() async => permissionGranted;
+
+  @override
+  Future<bool> requestPermission() async {
+    permissionPrompts++;
+    permissionGranted = promptResult;
+    return promptResult;
+  }
+
+  @override
+  Future<String?> getToken() async => token;
+
+  @override
+  Stream<String> get onTokenRefresh => Stream<String>.empty();
+
+  @override
+  Stream<void> get onMessage => Stream<void>.empty();
+
+  @override
+  Stream<String> get onOpen => Stream<String>.empty();
+
+  @override
+  Future<String?> initialLink() async => null;
+
+  @override
+  Future<void> invalidateToken() async {}
+}
+
+Widget _app(
+  ApiClient api, {
+  AvatarPicker? avatarPicker,
+  PushService? pushService,
+}) => ProviderScope(
   overrides: [apiProvider.overrideWithValue(api)],
   child: MaterialApp(
     theme: sodaTheme(Brightness.light),
-    home: SettingsScreen(avatarPicker: avatarPicker),
+    home: SettingsScreen(
+      avatarPicker: avatarPicker,
+      pushService: pushService,
+    ),
   ),
 );
 
 Future<_FakeSettingsApi> _pump(
   WidgetTester tester, {
   _FakeSettingsApi? api,
+  PushService? pushService,
 }) async {
   tester.view.physicalSize = const Size(500, 3600);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final fake = api ?? _FakeSettingsApi();
-  await tester.pumpWidget(_app(fake));
+  await tester.pumpWidget(_app(fake, pushService: pushService));
   await tester.pumpAndSettle();
   return fake;
 }
@@ -441,6 +496,80 @@ void main() {
     expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
     expect(api.updates.single, {'email_weekly': false});
     expect(find.text('Could not save.'), findsOneWidget);
+  });
+
+  testWidgets(
+    'turning push on saves the preference and registers the device immediately',
+    (tester) async {
+      final messaging = _FakePushMessaging();
+      final registrar = PushRegistrar(messaging);
+      final push = PushService(registrar: registrar);
+      addTearDown(registrar.dispose);
+      final api = _FakeSettingsApi();
+      await push.signIn(api);
+      expect(api.registeredTokens, isEmpty);
+
+      await _pump(tester, api: api, pushService: push);
+      final toggle = find.byKey(const Key('settings-push'));
+      expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+
+      expect(api.updates.single, {'push_enabled': true});
+      expect(api.current.prefs.pushEnabled, isTrue);
+      expect(api.registeredTokens, ['android:token-1']);
+      expect(messaging.permissionPrompts, 1);
+    },
+  );
+
+  testWidgets('refused push permission keeps the switch off and does not save', (
+    tester,
+  ) async {
+    final messaging = _FakePushMessaging()..promptResult = false;
+    final registrar = PushRegistrar(messaging);
+    final push = PushService(registrar: registrar);
+    addTearDown(registrar.dispose);
+    final api = _FakeSettingsApi();
+    await push.signIn(api);
+
+    await _pump(tester, api: api, pushService: push);
+    final toggle = find.byKey(const Key('settings-push'));
+    expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'Android is blocking notifications for Sodapop. Allow them in system '
+        'settings, then try again.',
+      ),
+      findsOneWidget,
+    );
+    expect(api.updates, isEmpty);
+    expect(api.registeredTokens, isEmpty);
+    expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+  });
+
+  testWidgets('failed push save does not register the device', (tester) async {
+    final messaging = _FakePushMessaging();
+    final registrar = PushRegistrar(messaging);
+    final push = PushService(registrar: registrar);
+    addTearDown(registrar.dispose);
+    final api = _FakeSettingsApi()..updateFails = true;
+    await push.signIn(api);
+
+    await _pump(tester, api: api, pushService: push);
+    final toggle = find.byKey(const Key('settings-push'));
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+
+    expect(api.updates.single, {'push_enabled': true});
+    expect(find.text('Could not save.'), findsOneWidget);
+    expect(api.registeredTokens, isEmpty);
+    expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
   });
 
   testWidgets('a failed load shows an error state that retries', (

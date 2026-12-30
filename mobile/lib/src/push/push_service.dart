@@ -142,6 +142,16 @@ class PushRegistrar {
     unawaited(_save(api, token));
   }
 
+  /// Re-attempts device registration for the signed-in account. Used right
+  /// after the settings toggle turns push on, when permission may have just
+  /// been granted. Never prompts, never throws, and is a no-op while signed
+  /// out or inactive.
+  Future<void> registerDevice() async {
+    final api = _api;
+    if (!_active || api == null) return;
+    await _register(api);
+  }
+
   /// Prompts for notification permission and reports the result. Exposed so
   /// the settings toggle can ask only when someone turns push on.
   Future<bool> requestPermission() async {
@@ -253,6 +263,12 @@ class PushService {
 
   Future<void> signIn(ApiClient api) async {
     await _registrar?.signIn(api);
+  }
+
+  /// Re-attempts device registration after push is turned on. No-op when push
+  /// is not configured in this build.
+  Future<void> registerDevice() async {
+    await _registrar?.registerDevice();
   }
 
   /// Asks Android for notification permission. Returns false when push is not
